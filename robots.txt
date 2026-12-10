@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://nikhillolage45-source.github.io/Filecrate/sitemap.xml
