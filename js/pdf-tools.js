@@ -497,6 +497,146 @@
     };
   }
 
+  /**
+   * 7. SIGN PDF (Embed PNG signature placements)
+   */
+  async function signPdf(sourceBytes, originalName, placements, onProgress) {
+    const { PDFDocument } = global.PDFLib;
+    const pdfDoc = await PDFDocument.load(sourceBytes);
+    const pages = pdfDoc.getPages();
+
+    if (!placements || placements.length === 0) {
+      throw new Error('Place your signature on at least one page before saving.');
+    }
+
+    for (let i = 0; i < placements.length; i++) {
+      const item = placements[i];
+      const page = pages[item.pageNumber - 1];
+      if (!page) continue;
+
+      const sigImg = await pdfDoc.embedPng(item.pngBytes);
+      const { width, height } = page.getSize();
+      const drawW = Math.max(24, item.wPct * width);
+      const drawH = drawW * (sigImg.height / sigImg.width);
+      const x = Math.min(Math.max(0, item.xPct * width), Math.max(0, width - drawW));
+      const y = Math.min(Math.max(0, height - item.yPct * height - drawH), Math.max(0, height - drawH));
+
+      page.drawImage(sigImg, { x, y, width: drawW, height: drawH });
+      if (onProgress) onProgress(i + 1, placements.length);
+    }
+
+    const outBytes = await pdfDoc.save();
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${stripPdfExt(originalName)}-signed.pdf`,
+      size: outBytes.byteLength
+    };
+  }
+
+  /**
+   * 8. ADD PAGE NUMBERS
+   */
+  async function addPageNumbers(sourceBytes, originalName, opts = {}, onProgress) {
+    const { PDFDocument, StandardFonts, rgb } = global.PDFLib;
+    const pdfDoc = await PDFDocument.load(sourceBytes);
+    const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const pages = pdfDoc.getPages();
+    const total = pages.length;
+    const fontSize = Math.min(24, Math.max(8, Number(opts.fontSize) || 11));
+    const startPage = Math.min(total, Math.max(1, Number(opts.startPage) || 1));
+    const position = opts.position || 'bottom-center';
+    const format = opts.format || 'slash';
+    const [r, g, b] = hexToRgbTuple(opts.color || '#334155');
+    const margin = 28;
+
+    for (let i = 0; i < total; i++) {
+      const pageNum = i + 1;
+      if (pageNum >= startPage) {
+        const page = pages[i];
+        const { width, height } = page.getSize();
+        let label = `${pageNum}`;
+        if (format === 'slash') label = `${pageNum} / ${total}`;
+        if (format === 'page_of') label = `Page ${pageNum} of ${total}`;
+
+        const textW = font.widthOfTextAtSize(label, fontSize);
+        let x = (width - textW) / 2;
+        let y = margin;
+
+        if (position === 'bottom-right') {
+          x = width - textW - margin;
+          y = margin;
+        } else if (position === 'bottom-left') {
+          x = margin;
+          y = margin;
+        } else if (position === 'top-right') {
+          x = width - textW - margin;
+          y = height - margin - fontSize;
+        } else if (position === 'top-center') {
+          x = (width - textW) / 2;
+          y = height - margin - fontSize;
+        }
+
+        page.drawText(label, { x, y, size: fontSize, font, color: rgb(r, g, b) });
+      }
+      if (onProgress) onProgress(i + 1, total);
+    }
+
+    const outBytes = await pdfDoc.save();
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${stripPdfExt(originalName)}-numbered.pdf`,
+      size: outBytes.byteLength
+    };
+  }
+
+  /**
+   * 9. INSPECT & STRIP PDF METADATA
+   */
+  async function inspectPdfMetadata(file) {
+    const { PDFDocument, PDFName } = global.PDFLib;
+    const bytes = await readFileAsArrayBuffer(file);
+    const pdfDoc = await PDFDocument.load(bytes);
+    const hasXmp = Boolean(pdfDoc.catalog.get(PDFName.of('Metadata')));
+    return {
+      bytes,
+      pageCount: pdfDoc.getPageCount(),
+      fields: {
+        Title: pdfDoc.getTitle() || '',
+        Author: pdfDoc.getAuthor() || '',
+        Subject: pdfDoc.getSubject() || '',
+        Creator: pdfDoc.getCreator() || '',
+        Producer: pdfDoc.getProducer() || '',
+        Keywords: pdfDoc.getKeywords() || '',
+        'XMP Stream': hasXmp ? 'Present' : 'None'
+      }
+    };
+  }
+
+  async function stripPdfMetadata(sourceBytes, originalName, onProgress) {
+    const { PDFDocument, PDFName } = global.PDFLib;
+    const pdfDoc = await PDFDocument.load(sourceBytes);
+
+    pdfDoc.setTitle('');
+    pdfDoc.setAuthor('');
+    pdfDoc.setSubject('');
+    pdfDoc.setCreator('');
+    pdfDoc.setProducer('');
+    pdfDoc.setKeywords([]);
+    pdfDoc.catalog.delete(PDFName.of('Metadata'));
+    if (pdfDoc.context && pdfDoc.context.trailerInfo) {
+      delete pdfDoc.context.trailerInfo.Info;
+    }
+
+    if (onProgress) onProgress(1, 1);
+
+    const outBytes = await pdfDoc.save();
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${stripPdfExt(originalName)}-clean.pdf`,
+      size: outBytes.byteLength
+    };
+  }
+
   global.PdfTools = {
     formatBytes,
     parsePageRanges,
@@ -508,6 +648,10 @@
     compressPdf,
     watermarkPdf,
     imagesToPdf,
-    pdfToImages
+    pdfToImages,
+    signPdf,
+    addPageNumbers,
+    inspectPdfMetadata,
+    stripPdfMetadata
   };
 })(window);

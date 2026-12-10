@@ -22,7 +22,7 @@
     split: {
       id: 'split',
       title: 'Split & Organize PDF',
-      subtitle: 'Select pages, rotate, delete, or split every page into a ZIP.',
+      subtitle: 'Drag to reorder, select pages, rotate, delete, or split to ZIP.',
       accept: 'application/pdf,.pdf',
       multiple: false
     },
@@ -53,6 +53,27 @@
       subtitle: 'Export PDF pages as PNG or JPG images (or ZIP).',
       accept: 'application/pdf,.pdf',
       multiple: false
+    },
+    sign: {
+      id: 'sign',
+      title: 'Sign PDF',
+      subtitle: 'Draw, type, or upload a signature and drag it anywhere on your PDF.',
+      accept: 'application/pdf,.pdf',
+      multiple: false
+    },
+    'page-numbers': {
+      id: 'page-numbers',
+      title: 'Add Page Numbers',
+      subtitle: 'Stamp clean page numbers across your document locally.',
+      accept: 'application/pdf,.pdf',
+      multiple: false
+    },
+    'strip-metadata': {
+      id: 'strip-metadata',
+      title: 'Strip PDF Metadata',
+      subtitle: 'Inspect and wipe hidden author, software, and date properties.',
+      accept: 'application/pdf,.pdf',
+      multiple: false
     }
   };
 
@@ -81,7 +102,40 @@
     },
     imgFiles: [], // [File]
     imgOptions: { pageSize: 'a4', margin: '24' },
-    pdfToImgData: { file: null, format: 'png', scale: '2' }
+    pdfToImgData: { file: null, format: 'png', scale: '2' },
+    signData: {
+      file: null,
+      bytes: null,
+      currentPage: 1,
+      totalPages: 1,
+      previewInfo: null,
+      mode: 'draw',
+      typedText: 'Alex Morgan',
+      typedFont: 'Georgia, serif',
+      color: '#0f172a',
+      sigDataUrl: null,
+      sigBytes: null,
+      widthPct: 0.28,
+      xPct: 0.56,
+      yPct: 0.72,
+      applyAllPages: false
+    },
+    pageNumbersData: {
+      file: null,
+      bytes: null,
+      pageCount: 0,
+      format: 'slash',
+      position: 'bottom-center',
+      fontSize: 11,
+      startPage: 1,
+      color: '#334155'
+    },
+    metadataData: {
+      file: null,
+      bytes: null,
+      pageCount: 0,
+      fields: null
+    }
   };
 
   function escapeHtml(str) {
@@ -338,6 +392,9 @@
     if (state.activeTool === 'watermark') bodyHtml = renderWatermarkBody();
     if (state.activeTool === 'img-to-pdf') bodyHtml = renderImgToPdfBody();
     if (state.activeTool === 'pdf-to-img') bodyHtml = renderPdfToImgBody();
+    if (state.activeTool === 'sign') bodyHtml = renderSignBody();
+    if (state.activeTool === 'page-numbers') bodyHtml = renderPageNumbersBody();
+    if (state.activeTool === 'strip-metadata') bodyHtml = renderStripMetadataBody();
 
     const statusHtml = state.error
       ? `<div class="status-box error">${escapeHtml(state.error)}</div>`
@@ -450,13 +507,17 @@
     const thumbsHtml = sd.pages
       .map(
         (p, idx) => `
-        <div class="thumb-card ${p.selected && !p.deleted ? 'selected' : ''} ${p.deleted ? 'deleted' : ''}" data-page-idx="${idx}">
-          <div class="thumb-img-wrap" style="cursor:pointer;" title="Click to toggle selection">
-            <img src="${p.dataUrl}" alt="Page ${p.pageNumber}" style="transform: rotate(${p.rotation}deg);" />
+        <div class="thumb-card ${p.selected && !p.deleted ? 'selected' : ''} ${p.deleted ? 'deleted' : ''}" draggable="true" data-page-idx="${idx}">
+          <div class="thumb-img-wrap" style="cursor:pointer;" title="Drag to reorder • Click to toggle selection">
+            <img src="${p.dataUrl}" alt="Page ${p.pageNumber}" draggable="false" style="transform: rotate(${p.rotation}deg);" />
           </div>
           <div class="thumb-footer">
             <span>Pg ${p.pageNumber}</span>
             <div class="thumb-btns">
+              <button type="button" class="mini-btn btn-pg-left" data-page-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move left">‹</button>
+              <button type="button" class="mini-btn btn-pg-right" data-page-idx="${idx}" ${
+          idx === sd.pages.length - 1 ? 'disabled' : ''
+        } title="Move right">›</button>
               <button type="button" class="mini-btn btn-rot-page" data-page-idx="${idx}" title="Rotate 90°">↻</button>
               <button type="button" class="mini-btn danger btn-del-page" data-page-idx="${idx}" title="${
           p.deleted ? 'Restore page' : 'Delete page'
@@ -829,6 +890,323 @@
   }
 
   /* ========================================================================
+     7. SIGN PDF UI
+     ======================================================================== */
+  function renderSignBody() {
+    const sg = state.signData;
+    if (!sg.file) {
+      return renderDropzoneHtml({
+        id: 'dz-sign',
+        title: 'Drop a PDF to sign locally',
+        subtitle: 'Draw, type, or upload a signature and drag it anywhere on the page.',
+        accept: TOOLS_META.sign.accept,
+        multiple: false,
+        buttonText: 'Choose PDF'
+      });
+    }
+
+    const modeUi =
+      sg.mode === 'draw'
+        ? `
+          <div class="sig-pad-wrap">
+            <canvas id="sig-draw-pad" class="sig-pad-canvas" width="380" height="130"></canvas>
+          </div>
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <button type="button" class="mini-btn" id="btn-sig-clear">Clear Pad</button>
+            <button type="button" class="mini-btn" id="btn-sig-use-draw">Place on Page</button>
+          </div>
+        `
+        : sg.mode === 'type'
+        ? `
+          <div class="field-group">
+            <label for="sig-typed-input">Type Signature</label>
+            <input type="text" id="sig-typed-input" class="input" value="${escapeHtml(sg.typedText)}" maxlength="40" />
+          </div>
+          <div class="field-group">
+            <label for="sig-typed-font">Style</label>
+            <select id="sig-typed-font" class="select">
+              <option value="Georgia, serif" ${sg.typedFont === 'Georgia, serif' ? 'selected' : ''}>Classic Serif</option>
+              <option value="'Brush Script MT', cursive" ${sg.typedFont === "'Brush Script MT', cursive" ? 'selected' : ''}>Handwritten Script</option>
+              <option value="Inter, sans-serif" ${sg.typedFont === 'Inter, sans-serif' ? 'selected' : ''}>Clean Sans</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-sig-use-typed" style="margin-bottom:12px; width:100%;">
+            Generate &amp; Place Signature
+          </button>
+        `
+        : `
+          <div class="field-group">
+            <label for="sig-upload-input">Upload Signature Image (PNG / JPG)</label>
+            <input type="file" id="sig-upload-input" class="input" accept="image/png,image/jpeg,image/webp" />
+          </div>
+        `;
+
+    return `
+      <div class="thumb-toolbar">
+        <div>
+          <strong>${escapeHtml(sg.file.name)}</strong>
+          <span class="file-sub"> • ${sg.totalPages} page${sg.totalPages === 1 ? '' : 's'}</span>
+        </div>
+        <button type="button" class="mini-btn" id="btn-sign-reset">Change File</button>
+      </div>
+
+      <div class="tool-layout">
+        <div>
+          <div class="page-nav-row">
+            <button type="button" class="mini-btn" id="btn-sign-prev" ${sg.currentPage <= 1 ? 'disabled' : ''}>← Prev</button>
+            <span>Page ${sg.currentPage} of ${sg.totalPages} (drag signature on page)</span>
+            <button type="button" class="mini-btn" id="btn-sign-next" ${sg.currentPage >= sg.totalPages ? 'disabled' : ''}>Next →</button>
+          </div>
+          <div class="preview-stage">
+            <div class="preview-page-wrap" id="sign-preview-wrap">
+              <canvas id="sign-preview-canvas"></canvas>
+              <div id="sign-overlay-box" class="sig-placed-box ${sg.sigDataUrl ? '' : 'hidden'}">
+                ${sg.sigDataUrl ? `<img src="${sg.sigDataUrl}" alt="Signature preview" />` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls-panel">
+          <h4>Create Signature</h4>
+          <div class="sig-tabs">
+            <button type="button" class="sig-tab ${sg.mode === 'draw' ? 'active' : ''}" data-sig-mode="draw">Draw</button>
+            <button type="button" class="sig-tab ${sg.mode === 'type' ? 'active' : ''}" data-sig-mode="type">Type</button>
+            <button type="button" class="sig-tab ${sg.mode === 'upload' ? 'active' : ''}" data-sig-mode="upload">Upload</button>
+          </div>
+
+          ${
+            sg.mode !== 'upload'
+              ? `<div class="field-group">
+                  <label for="sig-color">Ink Color</label>
+                  <input type="color" id="sig-color" class="input" style="height:36px; padding:3px;" value="${escapeHtml(sg.color)}" />
+                </div>`
+              : ''
+          }
+
+          ${modeUi}
+
+          <div class="field-group">
+            <label for="sig-width">Signature Size</label>
+            <div class="range-row">
+              <input type="range" id="sig-width" min="0.12" max="0.55" step="0.02" value="${sg.widthPct}" />
+              <span class="range-val" id="sig-width-val">${Math.round(sg.widthPct * 100)}%</span>
+            </div>
+          </div>
+
+          <div class="field-group" style="display:flex; align-items:center; gap:8px;">
+            <input type="checkbox" id="sig-all-pages" ${sg.applyAllPages ? 'checked' : ''} />
+            <label for="sig-all-pages" style="margin:0;">Stamp on all ${sg.totalPages} pages</label>
+          </div>
+
+          <button type="button" class="btn btn-primary" style="width:100%;" id="btn-run-sign" ${
+            !sg.sigBytes || state.busy ? 'disabled' : ''
+          }>
+            Sign &amp; Download PDF
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     8. ADD PAGE NUMBERS UI
+     ======================================================================== */
+  function renderPageNumbersBody() {
+    const pn = state.pageNumbersData;
+    if (!pn.file) {
+      return renderDropzoneHtml({
+        id: 'dz-pn',
+        title: 'Drop a PDF to add page numbers',
+        subtitle: 'Customize format, corner placement, and starting page.',
+        accept: TOOLS_META['page-numbers'].accept,
+        multiple: false,
+        buttonText: 'Choose PDF'
+      });
+    }
+
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">PDF</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(pn.file.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(pn.file.size))} • ${pn.pageCount} pages</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-pn-reset">Change File</button>
+        </div>
+      </div>
+
+      <div class="controls-panel">
+        <h4>Numbering Options</h4>
+        <div class="tool-layout">
+          <div>
+            <div class="field-group">
+              <label for="pn-format">Format</label>
+              <select id="pn-format" class="select">
+                <option value="slash" ${pn.format === 'slash' ? 'selected' : ''}>1 / ${pn.pageCount || 'N'}</option>
+                <option value="page_of" ${pn.format === 'page_of' ? 'selected' : ''}>Page 1 of ${pn.pageCount || 'N'}</option>
+                <option value="number" ${pn.format === 'number' ? 'selected' : ''}>1, 2, 3...</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="pn-position">Position</label>
+              <select id="pn-position" class="select">
+                <option value="bottom-center" ${pn.position === 'bottom-center' ? 'selected' : ''}>Bottom Center</option>
+                <option value="bottom-right" ${pn.position === 'bottom-right' ? 'selected' : ''}>Bottom Right</option>
+                <option value="bottom-left" ${pn.position === 'bottom-left' ? 'selected' : ''}>Bottom Left</option>
+                <option value="top-right" ${pn.position === 'top-right' ? 'selected' : ''}>Top Right</option>
+                <option value="top-center" ${pn.position === 'top-center' ? 'selected' : ''}>Top Center</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <div class="field-group">
+              <label for="pn-start">Start Numbering From Page</label>
+              <input type="number" id="pn-start" class="input" min="1" max="${Math.max(1, pn.pageCount)}" value="${pn.startPage}" />
+            </div>
+            <div class="field-group">
+              <label for="pn-size">Font Size (pt)</label>
+              <input type="number" id="pn-size" class="input" min="8" max="24" value="${pn.fontSize}" />
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-pn" ${state.busy ? 'disabled' : ''}>
+          Add Page Numbers &amp; Download
+        </button>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     9. STRIP PDF METADATA UI
+     ======================================================================== */
+  function renderStripMetadataBody() {
+    const md = state.metadataData;
+    if (!md.file) {
+      return renderDropzoneHtml({
+        id: 'dz-meta',
+        title: 'Drop a PDF to inspect & strip hidden metadata',
+        subtitle: 'Removes author name, software tags, keywords, and XMP metadata.',
+        accept: TOOLS_META['strip-metadata'].accept,
+        multiple: false,
+        buttonText: 'Choose PDF'
+      });
+    }
+
+    const rowsHtml = Object.entries(md.fields || {})
+      .map(
+        ([k, v]) => `
+        <tr>
+          <th>${escapeHtml(k)}</th>
+          <td>${v ? escapeHtml(v) : '<span class="file-sub">(Empty)</span>'}</td>
+        </tr>`
+      )
+      .join('');
+
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">PDF</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(md.file.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(md.file.size))} • ${md.pageCount} pages</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-meta-reset">Change File</button>
+        </div>
+      </div>
+
+      <div class="controls-panel">
+        <h4>Detected Document Metadata</h4>
+        <table class="meta-table">
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-meta" ${state.busy ? 'disabled' : ''}>
+          Wipe Metadata &amp; Download Clean PDF
+        </button>
+      </div>
+    `;
+  }
+
+  async function paintSignCanvas() {
+    const sg = state.signData;
+    const canvas = document.getElementById('sign-preview-canvas');
+    if (!canvas || !sg.previewInfo) return;
+    const { page, viewport } = sg.previewInfo;
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    updateSignatureOverlayPosition();
+  }
+
+  function updateSignatureOverlayPosition() {
+    const box = document.getElementById('sign-overlay-box');
+    const sg = state.signData;
+    if (!box) return;
+    if (!sg.sigDataUrl) {
+      box.classList.add('hidden');
+      return;
+    }
+    box.classList.remove('hidden');
+    box.style.width = `${sg.widthPct * 100}%`;
+    box.style.left = `${sg.xPct * 100}%`;
+    box.style.top = `${sg.yPct * 100}%`;
+  }
+
+  async function canvasToTrimmedPng(sourceCanvas) {
+    const w = sourceCanvas.width;
+    const h = sourceCanvas.height;
+    const ctx = sourceCanvas.getContext('2d');
+    const imgData = ctx.getImageData(0, 0, w, h).data;
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (imgData[(y * w + x) * 4 + 3] > 8) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) return null;
+    const pad = 8;
+    const cw = Math.min(w, maxX - minX + 1 + pad * 2);
+    const ch = Math.min(h, maxY - minY + 1 + pad * 2);
+    const sx = Math.max(0, minX - pad);
+    const sy = Math.max(0, minY - pad);
+    const out = document.createElement('canvas');
+    out.width = cw;
+    out.height = ch;
+    out.getContext('2d').drawImage(sourceCanvas, sx, sy, cw, ch, 0, 0, cw, ch);
+    const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
+    return {
+      dataUrl: out.toDataURL('image/png'),
+      bytes: new Uint8Array(await blob.arrayBuffer())
+    };
+  }
+
+  async function generateTypedSignature(text, fontFamily, color) {
+    const clean = (text || '').trim();
+    if (!clean) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 560;
+    canvas.height = 150;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = color || '#0f172a';
+    ctx.font = `italic 64px ${fontFamily || 'Georgia, serif'}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(clean, 24, 78);
+    return await canvasToTrimmedPng(canvas);
+  }
+
+  /* ========================================================================
      EVENT WIRING FOR ACTIVE TOOL WORKSPACE
      ======================================================================== */
   async function runTask(progressInit, workerFn) {
@@ -990,6 +1368,56 @@
         }
       })
     );
+    document.querySelectorAll('.btn-pg-left').forEach((btn) =>
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const i = Number(btn.getAttribute('data-page-idx'));
+        if (i > 0) {
+          [state.splitData.pages[i - 1], state.splitData.pages[i]] = [state.splitData.pages[i], state.splitData.pages[i - 1]];
+          clearResult();
+          renderWorkspace();
+        }
+      })
+    );
+    document.querySelectorAll('.btn-pg-right').forEach((btn) =>
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const i = Number(btn.getAttribute('data-page-idx'));
+        if (i < state.splitData.pages.length - 1) {
+          [state.splitData.pages[i], state.splitData.pages[i + 1]] = [state.splitData.pages[i + 1], state.splitData.pages[i]];
+          clearResult();
+          renderWorkspace();
+        }
+      })
+    );
+
+    let dragPageIdx = null;
+    document.querySelectorAll('.thumb-card[draggable="true"]').forEach((card) => {
+      card.addEventListener('dragstart', (e) => {
+        dragPageIdx = Number(card.getAttribute('data-page-idx'));
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      card.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        card.classList.add('drag-target');
+      });
+      card.addEventListener('dragleave', () => {
+        card.classList.remove('drag-target');
+      });
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        card.classList.remove('drag-target');
+        const targetIdx = Number(card.getAttribute('data-page-idx'));
+        if (dragPageIdx !== null && dragPageIdx !== targetIdx) {
+          const [moved] = state.splitData.pages.splice(dragPageIdx, 1);
+          state.splitData.pages.splice(targetIdx, 0, moved);
+          dragPageIdx = null;
+          clearResult();
+          renderWorkspace();
+        }
+      });
+    });
+
     document.querySelectorAll('.btn-rot-page').forEach((btn) =>
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1208,6 +1636,296 @@
     document.getElementById('btn-run-p2i')?.addEventListener('click', () => {
       runTask('Rendering PDF pages to images...', (onProg) =>
         window.PdfTools.pdfToImages(state.pdfToImgData.file, state.pdfToImgData, onProg)
+      );
+    });
+
+    // 7. SIGN PDF EVENTS
+    bindDropzone('dz-sign', async (files) => {
+      const file = files[0];
+      if (!file) return;
+      clearResult();
+      state.busy = true;
+      state.progressText = 'Loading PDF page preview...';
+      renderWorkspace();
+      try {
+        const bytes = await file.arrayBuffer();
+        const previewInfo = await window.PdfTools.renderSinglePagePreview(bytes, 1, 460);
+        state.signData.file = file;
+        state.signData.bytes = bytes;
+        state.signData.currentPage = 1;
+        state.signData.totalPages = previewInfo.totalPages;
+        state.signData.previewInfo = previewInfo;
+      } catch (err) {
+        state.error = err?.message || 'Unable to load PDF for signing.';
+      }
+      state.busy = false;
+      state.progressText = '';
+      renderWorkspace();
+    });
+
+    if (state.activeTool === 'sign' && state.signData.previewInfo) {
+      paintSignCanvas();
+    }
+
+    document.getElementById('btn-sign-reset')?.addEventListener('click', () => {
+      state.signData.file = null;
+      state.signData.bytes = null;
+      state.signData.previewInfo = null;
+      clearResult();
+      renderWorkspace();
+    });
+
+    const loadSignPage = async (pageNum) => {
+      const sg = state.signData;
+      sg.currentPage = Math.min(sg.totalPages, Math.max(1, pageNum));
+      sg.previewInfo = await window.PdfTools.renderSinglePagePreview(sg.bytes, sg.currentPage, 460);
+      renderWorkspace();
+    };
+    document.getElementById('btn-sign-prev')?.addEventListener('click', () => loadSignPage(state.signData.currentPage - 1));
+    document.getElementById('btn-sign-next')?.addEventListener('click', () => loadSignPage(state.signData.currentPage + 1));
+
+    document.querySelectorAll('.sig-tab[data-sig-mode]').forEach((tab) =>
+      tab.addEventListener('click', () => {
+        state.signData.mode = tab.getAttribute('data-sig-mode');
+        renderWorkspace();
+      })
+    );
+
+    document.getElementById('sig-color')?.addEventListener('input', (e) => {
+      state.signData.color = e.target.value;
+    });
+
+    // Draw pad pointer events
+    const drawPad = document.getElementById('sig-draw-pad');
+    if (drawPad) {
+      const dCtx = drawPad.getContext('2d');
+      let drawing = false;
+      const getPos = (e) => {
+        const rect = drawPad.getBoundingClientRect();
+        return {
+          x: ((e.clientX - rect.left) / rect.width) * drawPad.width,
+          y: ((e.clientY - rect.top) / rect.height) * drawPad.height
+        };
+      };
+      drawPad.addEventListener('pointerdown', (e) => {
+        drawing = true;
+        drawPad.setPointerCapture(e.pointerId);
+        const pos = getPos(e);
+        dCtx.strokeStyle = state.signData.color || '#0f172a';
+        dCtx.lineWidth = 3.2;
+        dCtx.lineCap = 'round';
+        dCtx.lineJoin = 'round';
+        dCtx.beginPath();
+        dCtx.moveTo(pos.x, pos.y);
+      });
+      drawPad.addEventListener('pointermove', (e) => {
+        if (!drawing) return;
+        const pos = getPos(e);
+        dCtx.lineTo(pos.x, pos.y);
+        dCtx.stroke();
+      });
+      const finishStroke = async () => {
+        if (!drawing) return;
+        drawing = false;
+        const captured = await canvasToTrimmedPng(drawPad);
+        if (captured) {
+          state.signData.sigDataUrl = captured.dataUrl;
+          state.signData.sigBytes = captured.bytes;
+          const imgHtml = `<img src="${captured.dataUrl}" alt="Signature preview" />`;
+          const box = document.getElementById('sign-overlay-box');
+          if (box) box.innerHTML = imgHtml;
+          updateSignatureOverlayPosition();
+          const btn = document.getElementById('btn-run-sign');
+          if (btn) btn.disabled = false;
+        }
+      };
+      drawPad.addEventListener('pointerup', finishStroke);
+      drawPad.addEventListener('pointercancel', finishStroke);
+
+      document.getElementById('btn-sig-clear')?.addEventListener('click', () => {
+        dCtx.clearRect(0, 0, drawPad.width, drawPad.height);
+        state.signData.sigDataUrl = null;
+        state.signData.sigBytes = null;
+        updateSignatureOverlayPosition();
+        const btn = document.getElementById('btn-run-sign');
+        if (btn) btn.disabled = true;
+      });
+      document.getElementById('btn-sig-use-draw')?.addEventListener('click', async () => {
+        const captured = await canvasToTrimmedPng(drawPad);
+        if (captured) {
+          state.signData.sigDataUrl = captured.dataUrl;
+          state.signData.sigBytes = captured.bytes;
+          renderWorkspace();
+        }
+      });
+    }
+
+    // Typed signature
+    document.getElementById('sig-typed-input')?.addEventListener('input', (e) => {
+      state.signData.typedText = e.target.value;
+    });
+    document.getElementById('sig-typed-font')?.addEventListener('change', (e) => {
+      state.signData.typedFont = e.target.value;
+    });
+    document.getElementById('btn-sig-use-typed')?.addEventListener('click', async () => {
+      const sg = state.signData;
+      const res = await generateTypedSignature(sg.typedText, sg.typedFont, sg.color);
+      if (res) {
+        sg.sigDataUrl = res.dataUrl;
+        sg.sigBytes = res.bytes;
+        renderWorkspace();
+      }
+    });
+
+    // Uploaded signature image
+    document.getElementById('sig-upload-input')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        await new Promise((res, rej) => {
+          img.onload = res;
+          img.onerror = rej;
+          img.src = url;
+        });
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        c.getContext('2d').drawImage(img, 0, 0);
+        const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+        state.signData.sigDataUrl = c.toDataURL('image/png');
+        state.signData.sigBytes = new Uint8Array(await blob.arrayBuffer());
+        renderWorkspace();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    });
+
+    // Draggable signature placement box on preview page
+    const sigBox = document.getElementById('sign-overlay-box');
+    const signWrap = document.getElementById('sign-preview-wrap');
+    if (sigBox && signWrap) {
+      let draggingSig = false;
+      let startX = 0, startY = 0, baseXPct = 0, baseYPct = 0;
+      sigBox.addEventListener('pointerdown', (e) => {
+        draggingSig = true;
+        sigBox.setPointerCapture(e.pointerId);
+        startX = e.clientX;
+        startY = e.clientY;
+        baseXPct = state.signData.xPct;
+        baseYPct = state.signData.yPct;
+      });
+      sigBox.addEventListener('pointermove', (e) => {
+        if (!draggingSig) return;
+        const rect = signWrap.getBoundingClientRect();
+        const dx = (e.clientX - startX) / rect.width;
+        const dy = (e.clientY - startY) / rect.height;
+        state.signData.xPct = Math.min(Math.max(0, baseXPct + dx), 1 - state.signData.widthPct);
+        state.signData.yPct = Math.min(Math.max(0, baseYPct + dy), 0.92);
+        updateSignatureOverlayPosition();
+      });
+      const stopDragSig = () => {
+        draggingSig = false;
+      };
+      sigBox.addEventListener('pointerup', stopDragSig);
+      sigBox.addEventListener('pointercancel', stopDragSig);
+    }
+
+    document.getElementById('sig-width')?.addEventListener('input', (e) => {
+      state.signData.widthPct = Number(e.target.value);
+      document.getElementById('sig-width-val').textContent = `${Math.round(state.signData.widthPct * 100)}%`;
+      updateSignatureOverlayPosition();
+    });
+    document.getElementById('sig-all-pages')?.addEventListener('change', (e) => {
+      state.signData.applyAllPages = e.target.checked;
+    });
+    document.getElementById('btn-run-sign')?.addEventListener('click', () => {
+      const sg = state.signData;
+      const targetPages = sg.applyAllPages
+        ? Array.from({ length: sg.totalPages }, (_, i) => i + 1)
+        : [sg.currentPage];
+      const placements = targetPages.map((pageNumber) => ({
+        pageNumber,
+        pngBytes: sg.sigBytes,
+        xPct: sg.xPct,
+        yPct: sg.yPct,
+        wPct: sg.widthPct
+      }));
+      runTask('Embedding signature locally...', (onProg) =>
+        window.PdfTools.signPdf(sg.bytes, sg.file.name, placements, onProg)
+      );
+    });
+
+    // 8. PAGE NUMBERS EVENTS
+    bindDropzone('dz-pn', async (files) => {
+      const file = files[0];
+      if (!file) return;
+      clearResult();
+      try {
+        const bytes = await file.arrayBuffer();
+        const pageCount = await window.PdfTools.getPdfPageCount(file);
+        state.pageNumbersData.file = file;
+        state.pageNumbersData.bytes = bytes;
+        state.pageNumbersData.pageCount = pageCount;
+        state.pageNumbersData.startPage = 1;
+      } catch (err) {
+        state.error = err?.message || 'Unable to read this PDF.';
+      }
+      renderWorkspace();
+    });
+    document.getElementById('btn-pn-reset')?.addEventListener('click', () => {
+      state.pageNumbersData.file = null;
+      state.pageNumbersData.bytes = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('pn-format')?.addEventListener('change', (e) => {
+      state.pageNumbersData.format = e.target.value;
+    });
+    document.getElementById('pn-position')?.addEventListener('change', (e) => {
+      state.pageNumbersData.position = e.target.value;
+    });
+    document.getElementById('pn-start')?.addEventListener('change', (e) => {
+      state.pageNumbersData.startPage = Number(e.target.value) || 1;
+    });
+    document.getElementById('pn-size')?.addEventListener('change', (e) => {
+      state.pageNumbersData.fontSize = Number(e.target.value) || 11;
+    });
+    document.getElementById('btn-run-pn')?.addEventListener('click', () => {
+      const pn = state.pageNumbersData;
+      runTask('Adding page numbers locally...', (onProg) =>
+        window.PdfTools.addPageNumbers(pn.bytes, pn.file.name, pn, onProg)
+      );
+    });
+
+    // 9. STRIP METADATA EVENTS
+    bindDropzone('dz-meta', async (files) => {
+      const file = files[0];
+      if (!file) return;
+      clearResult();
+      try {
+        const info = await window.PdfTools.inspectPdfMetadata(file);
+        state.metadataData = {
+          file,
+          bytes: info.bytes,
+          pageCount: info.pageCount,
+          fields: info.fields
+        };
+      } catch (err) {
+        state.error = err?.message || 'Unable to read PDF metadata.';
+      }
+      renderWorkspace();
+    });
+    document.getElementById('btn-meta-reset')?.addEventListener('click', () => {
+      state.metadataData = { file: null, bytes: null, pageCount: 0, fields: null };
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-run-meta')?.addEventListener('click', () => {
+      const md = state.metadataData;
+      runTask('Stripping PDF metadata locally...', (onProg) =>
+        window.PdfTools.stripPdfMetadata(md.bytes, md.file.name, onProg)
       );
     });
   }

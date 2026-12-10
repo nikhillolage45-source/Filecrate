@@ -405,6 +405,9 @@ button {
 .icon-amber { background: rgba(217, 119, 6, 0.12); color: #d97706; }
 .icon-rose { background: rgba(225, 29, 72, 0.12); color: #e11d48; }
 .icon-cyan { background: rgba(8, 145, 178, 0.12); color: #0891b2; }
+.icon-indigo { background: rgba(79, 70, 229, 0.12); color: #4f46e5; }
+.icon-teal { background: rgba(13, 148, 136, 0.12); color: #0d9488; }
+.icon-slate { background: rgba(71, 85, 105, 0.14); color: #475569; }
 
 .tool-card-body {
   flex: 1;
@@ -755,6 +758,15 @@ button {
   opacity: 0.42;
 }
 
+.thumb-card[draggable="true"] {
+  cursor: grab;
+}
+
+.thumb-card.drag-target {
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 2px var(--emerald-soft);
+}
+
 .thumb-img-wrap {
   aspect-ratio: 3 / 4;
   background: #ffffff;
@@ -823,6 +835,99 @@ button {
   pointer-events: none;
   overflow: hidden;
   user-select: none;
+}
+
+/* Sign PDF & Metadata Inspector */
+.sig-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.sig-tab {
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.sig-tab.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.sig-pad-wrap {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  overflow: hidden;
+  margin-bottom: 8px;
+  touch-action: none;
+}
+
+.sig-pad-canvas {
+  display: block;
+  width: 100%;
+  height: 130px;
+  cursor: crosshair;
+}
+
+.sig-placed-box {
+  position: absolute;
+  border: 2px dashed var(--primary);
+  background: rgba(37, 99, 235, 0.06);
+  border-radius: 4px;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+.sig-placed-box img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.page-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.meta-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  margin-bottom: 16px;
+}
+
+.meta-table th,
+.meta-table td {
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.meta-table th {
+  width: 34%;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.meta-table td {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  word-break: break-word;
 }
 
 /* Progress & Result Banner */
