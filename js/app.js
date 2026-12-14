@@ -74,6 +74,48 @@
       subtitle: 'Inspect and wipe hidden author, software, and date properties.',
       accept: 'application/pdf,.pdf',
       multiple: false
+    },
+    'img-compress': {
+      id: 'img-compress',
+      title: 'Image Compressor (Target KB)',
+      subtitle: 'Compress JPG or WebP photos under a specific KB limit locally.',
+      accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp',
+      multiple: false
+    },
+    'img-convert': {
+      id: 'img-convert',
+      title: 'Convert & Resize Images',
+      subtitle: 'Batch convert PNG, JPG, and WebP or resize dimensions offline.',
+      accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp',
+      multiple: true
+    },
+    'img-exif': {
+      id: 'img-exif',
+      title: 'Remove Photo EXIF / GPS',
+      subtitle: 'Inspect and strip hidden GPS coordinates, camera model, and dates.',
+      accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp',
+      multiple: false
+    },
+    'zip-tool': {
+      id: 'zip-tool',
+      title: 'ZIP Creator & Extractor',
+      subtitle: 'Create compressed .zip archives or inspect & extract files locally.',
+      accept: '*/*',
+      multiple: true
+    },
+    'qr-generator': {
+      id: 'qr-generator',
+      title: 'Offline QR Code Generator',
+      subtitle: 'Generate sharp PNG & SVG QR codes for URLs, Wi-Fi, or text.',
+      accept: '*/*',
+      multiple: false
+    },
+    'data-converter': {
+      id: 'data-converter',
+      title: 'CSV ↔ JSON & Markdown → PDF',
+      subtitle: 'Convert structured data or turn Markdown notes into a formatted PDF.',
+      accept: '.csv,.json,.md,.txt',
+      multiple: false
     }
   };
 
@@ -135,6 +177,33 @@
       bytes: null,
       pageCount: 0,
       fields: null
+    },
+    activeCategory: 'all',
+    imgCompressData: { file: null, targetKb: 100, format: 'image/jpeg', maxWidth: 0 },
+    imgConvertData: { files: [], format: 'image/webp', quality: 0.9, resizeMode: 'original', percent: 50, targetWidth: 1200 },
+    imgExifData: { file: null, info: null },
+    zipData: {
+      mode: 'create',
+      createFiles: [],
+      archiveName: 'filecrate-bundle',
+      extractFile: null,
+      entries: []
+    },
+    qrData: {
+      mode: 'text',
+      text: 'https://nikhillolage45-source.github.io/Filecrate/',
+      wifiSsid: '',
+      wifiPass: '',
+      wifiSec: 'WPA',
+      fgColor: '#0f172a',
+      bgColor: '#ffffff',
+      ecl: 'M'
+    },
+    dataConv: {
+      mode: 'csv-to-json',
+      inputText: 'name,role,city\nAlice,Designer,Mumbai\nBob,Developer,Pune',
+      outputText: '',
+      mdTitle: 'notes-document'
     }
   };
 
@@ -395,6 +464,12 @@
     if (state.activeTool === 'sign') bodyHtml = renderSignBody();
     if (state.activeTool === 'page-numbers') bodyHtml = renderPageNumbersBody();
     if (state.activeTool === 'strip-metadata') bodyHtml = renderStripMetadataBody();
+    if (state.activeTool === 'img-compress') bodyHtml = renderImgCompressBody();
+    if (state.activeTool === 'img-convert') bodyHtml = renderImgConvertBody();
+    if (state.activeTool === 'img-exif') bodyHtml = renderImgExifBody();
+    if (state.activeTool === 'zip-tool') bodyHtml = renderZipToolBody();
+    if (state.activeTool === 'qr-generator') bodyHtml = renderQrGeneratorBody();
+    if (state.activeTool === 'data-converter') bodyHtml = renderDataConverterBody();
 
     const statusHtml = state.error
       ? `<div class="status-box error">${escapeHtml(state.error)}</div>`
@@ -1207,6 +1282,506 @@
   }
 
   /* ========================================================================
+     10. IMAGE COMPRESSOR (TARGET KB) UI
+     ======================================================================== */
+  function renderImgCompressBody() {
+    const ic = state.imgCompressData;
+    if (!ic.file) {
+      return renderDropzoneHtml({
+        id: 'dz-img-compress',
+        title: 'Drop a photo or image to compress under target KB',
+        subtitle: 'Ideal for exam forms, job applications, and web uploads.',
+        accept: TOOLS_META['img-compress'].accept,
+        multiple: false,
+        buttonText: 'Choose Image'
+      });
+    }
+
+    const presets = [50, 100, 200, 500];
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">IMG</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(ic.file.name)}</div>
+              <div class="file-sub">Original size: ${escapeHtml(window.PdfTools.formatBytes(ic.file.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-ic-reset">Change Image</button>
+        </div>
+      </div>
+
+      <div class="controls-panel">
+        <h4>Target File Size</h4>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          ${presets
+            .map(
+              (kb) =>
+                `<button type="button" class="mini-btn btn-ic-preset ${Number(ic.targetKb) === kb ? 'selected' : ''}" data-kb="${kb}" style="${
+                  Number(ic.targetKb) === kb ? 'border-color:var(--primary); color:var(--primary); background:var(--primary-soft);' : ''
+                }">≤ ${kb} KB</button>`
+            )
+            .join('')}
+        </div>
+        <div class="tool-layout">
+          <div class="field-group">
+            <label for="ic-target-kb">Custom Target (KB)</label>
+            <input type="number" id="ic-target-kb" class="input" min="5" max="10000" value="${ic.targetKb}" />
+          </div>
+          <div class="field-group">
+            <label for="ic-format">Output Format</label>
+            <select id="ic-format" class="select">
+              <option value="image/jpeg" ${ic.format === 'image/jpeg' ? 'selected' : ''}>JPG (Universal compatibility)</option>
+              <option value="image/webp" ${ic.format === 'image/webp' ? 'selected' : ''}>WebP (Smallest modern web size)</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-ic" ${state.busy ? 'disabled' : ''}>
+          Compress to ≤ ${ic.targetKb} KB
+        </button>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     11. CONVERT & RESIZE IMAGES UI
+     ======================================================================== */
+  function renderImgConvertBody() {
+    const cv = state.imgConvertData;
+    if (cv.files.length === 0) {
+      return renderDropzoneHtml({
+        id: 'dz-img-convert',
+        title: 'Drop PNG, JPG, or WebP images to convert or resize',
+        subtitle: 'Single images download directly; multiple images bundle into a ZIP.',
+        accept: TOOLS_META['img-convert'].accept,
+        multiple: true,
+        buttonText: 'Choose Images'
+      });
+    }
+
+    const listHtml = cv.files
+      .map(
+        (f, idx) => `
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">${idx + 1}</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(f.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn danger btn-cv-rm" data-idx="${idx}">✕</button>
+        </div>`
+      )
+      .join('');
+
+    return `
+      ${renderDropzoneHtml({
+        id: 'dz-img-convert-add',
+        title: `${cv.files.length} image${cv.files.length === 1 ? '' : 's'} queued`,
+        subtitle: 'Choose output format and resize options.',
+        accept: TOOLS_META['img-convert'].accept,
+        multiple: true,
+        compact: true,
+        buttonText: '+ Add Images'
+      })}
+      <div class="tool-layout">
+        <div class="file-list" style="margin-bottom:0;">${listHtml}</div>
+        <div class="controls-panel">
+          <h4>Convert &amp; Resize Settings</h4>
+          <div class="field-group">
+            <label for="cv-format">Output Format</label>
+            <select id="cv-format" class="select">
+              <option value="image/webp" ${cv.format === 'image/webp' ? 'selected' : ''}>WebP (Modern / Smallest)</option>
+              <option value="image/jpeg" ${cv.format === 'image/jpeg' ? 'selected' : ''}>JPG (Standard Photo)</option>
+              <option value="image/png" ${cv.format === 'image/png' ? 'selected' : ''}>PNG (Lossless / Transparency)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="cv-resize-mode">Resize Mode</label>
+            <select id="cv-resize-mode" class="select">
+              <option value="original" ${cv.resizeMode === 'original' ? 'selected' : ''}>Keep Original Dimensions</option>
+              <option value="percent" ${cv.resizeMode === 'percent' ? 'selected' : ''}>Scale by Percentage (%)</option>
+              <option value="width" ${cv.resizeMode === 'width' ? 'selected' : ''}>Set Target Width (px)</option>
+            </select>
+          </div>
+          ${
+            cv.resizeMode === 'percent'
+              ? `<div class="field-group">
+                  <label for="cv-percent">Scale (%)</label>
+                  <input type="number" id="cv-percent" class="input" min="5" max="200" value="${cv.percent}" />
+                </div>`
+              : cv.resizeMode === 'width'
+              ? `<div class="field-group">
+                  <label for="cv-width">Target Width (px, aspect ratio locked)</label>
+                  <input type="number" id="cv-width" class="input" min="16" max="8000" value="${cv.targetWidth}" />
+                </div>`
+              : ''
+          }
+          <div class="field-group">
+            <label for="cv-quality">Quality (${Math.round(cv.quality * 100)}%)</label>
+            <input type="range" id="cv-quality" min="0.2" max="1" step="0.05" value="${cv.quality}" style="width:100%;" />
+          </div>
+          <button type="button" class="btn btn-primary" style="width:100%;" id="btn-run-cv" ${state.busy ? 'disabled' : ''}>
+            Convert ${cv.files.length} Image${cv.files.length === 1 ? '' : 's'}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     12. REMOVE PHOTO EXIF / GPS UI
+     ======================================================================== */
+  function renderImgExifBody() {
+    const ex = state.imgExifData;
+    if (!ex.file) {
+      return renderDropzoneHtml({
+        id: 'dz-img-exif',
+        title: 'Drop a photo to inspect & remove EXIF / GPS data',
+        subtitle: 'Wipes hidden camera model, date taken, and GPS location locally.',
+        accept: TOOLS_META['img-exif'].accept,
+        multiple: false,
+        buttonText: 'Choose Photo'
+      });
+    }
+
+    const rowsHtml = Object.entries(ex.info?.fields || {})
+      .map(
+        ([k, v]) => `
+        <tr>
+          <th>${escapeHtml(k)}</th>
+          <td>${escapeHtml(v)}</td>
+        </tr>`
+      )
+      .join('');
+
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">IMG</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(ex.file.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(ex.file.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-exif-reset">Change Photo</button>
+        </div>
+      </div>
+
+      <div class="controls-panel">
+        <h4>${ex.info?.hasMetadata ? 'Detected Hidden EXIF / Metadata' : 'Image Inspection (No EXIF / GPS Detected)'}</h4>
+        <table class="meta-table">
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-exif" ${state.busy ? 'disabled' : ''}>
+          Strip All Metadata &amp; Download Clean Photo
+        </button>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     13. ZIP CREATOR & EXTRACTOR UI
+     ======================================================================== */
+  function renderZipToolBody() {
+    const zd = state.zipData;
+    const tabsHtml = `
+      <div class="sig-tabs" style="grid-template-columns: repeat(2, 1fr); max-width: 340px; margin-bottom: 18px;">
+        <button type="button" class="sig-tab ${zd.mode === 'create' ? 'active' : ''}" data-zip-mode="create">Create ZIP</button>
+        <button type="button" class="sig-tab ${zd.mode === 'extract' ? 'active' : ''}" data-zip-mode="extract">Inspect / Extract ZIP</button>
+      </div>
+    `;
+
+    if (zd.mode === 'create') {
+      if (zd.createFiles.length === 0) {
+        return `${tabsHtml}${renderDropzoneHtml({
+          id: 'dz-zip-create',
+          title: 'Drop any files here to pack into a .zip',
+          subtitle: 'Documents, images, folders of files—compressed in your browser.',
+          accept: '*/*',
+          multiple: true,
+          buttonText: 'Choose Files'
+        })}`;
+      }
+
+      const listHtml = zd.createFiles
+        .map(
+          (f, idx) => `
+          <div class="file-row">
+            <div class="file-meta">
+              <span class="file-index">${idx + 1}</span>
+              <div style="min-width:0;">
+                <div class="file-name">${escapeHtml(f.name)}</div>
+                <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
+              </div>
+            </div>
+            <button type="button" class="mini-btn danger btn-zip-rm" data-idx="${idx}">✕</button>
+          </div>`
+        )
+        .join('');
+
+      return `
+        ${tabsHtml}
+        ${renderDropzoneHtml({
+          id: 'dz-zip-create-add',
+          title: `${zd.createFiles.length} file${zd.createFiles.length === 1 ? '' : 's'} queued`,
+          subtitle: 'Add more files or set your archive name.',
+          accept: '*/*',
+          multiple: true,
+          compact: true,
+          buttonText: '+ Add Files'
+        })}
+        <div class="tool-layout">
+          <div class="file-list" style="margin-bottom:0;">${listHtml}</div>
+          <div class="controls-panel">
+            <h4>ZIP Archive Options</h4>
+            <div class="field-group">
+              <label for="zip-archive-name">Archive Name</label>
+              <input type="text" id="zip-archive-name" class="input" value="${escapeHtml(zd.archiveName)}" />
+            </div>
+            <button type="button" class="btn btn-primary" style="width:100%;" id="btn-run-zip-create" ${state.busy ? 'disabled' : ''}>
+              Create &amp; Download ZIP
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    if (!zd.extractFile) {
+      return `${tabsHtml}${renderDropzoneHtml({
+        id: 'dz-zip-extract',
+        title: 'Drop a .zip archive to inspect & extract files',
+        subtitle: 'View every file inside and save only what you need.',
+        accept: '.zip,application/zip,application/x-zip-compressed',
+        multiple: false,
+        buttonText: 'Choose ZIP File'
+      })}`;
+    }
+
+    const entriesHtml =
+      zd.entries.length === 0
+        ? `<p class="file-sub">No files found inside this ZIP archive.</p>`
+        : zd.entries
+            .map(
+              (item, idx) => `
+              <div class="file-row">
+                <div class="file-meta">
+                  <span class="file-index">${idx + 1}</span>
+                  <div style="min-width:0;">
+                    <div class="file-name">${escapeHtml(item.name)}</div>
+                    <div class="file-sub">${
+                item.uncompressedSize != null ? escapeHtml(window.PdfTools.formatBytes(item.uncompressedSize)) : 'Ready'
+              }${item.date ? ` • ${escapeHtml(item.date)}` : ''}</div>
+                  </div>
+                </div>
+                <button type="button" class="mini-btn btn-zip-extract-item" data-idx="${idx}">Extract</button>
+              </div>`
+            )
+            .join('');
+
+    return `
+      ${tabsHtml}
+      <div class="thumb-toolbar">
+        <div>
+          <strong>${escapeHtml(zd.extractFile.name)}</strong>
+          <span class="file-sub"> • ${zd.entries.length} file${zd.entries.length === 1 ? '' : 's'}</span>
+        </div>
+        <button type="button" class="mini-btn" id="btn-zip-extract-reset">Change ZIP</button>
+      </div>
+      <div class="file-list" style="max-height:380px; overflow-y:auto;">${entriesHtml}</div>
+    `;
+  }
+
+  /* ========================================================================
+     14. OFFLINE QR CODE GENERATOR UI
+     ======================================================================== */
+  function renderQrGeneratorBody() {
+    const q = state.qrData;
+    const inputPanel =
+      q.mode === 'wifi'
+        ? `
+          <div class="field-group">
+            <label for="qr-wifi-ssid">Wi-Fi Network Name (SSID)</label>
+            <input type="text" id="qr-wifi-ssid" class="input" placeholder="e.g. Home_WiFi" value="${escapeHtml(q.wifiSsid)}" />
+          </div>
+          <div class="field-group">
+            <label for="qr-wifi-pass">Password</label>
+            <input type="text" id="qr-wifi-pass" class="input" placeholder="Network password" value="${escapeHtml(q.wifiPass)}" />
+          </div>
+          <div class="field-group">
+            <label for="qr-wifi-sec">Security Type</label>
+            <select id="qr-wifi-sec" class="select">
+              <option value="WPA" ${q.wifiSec === 'WPA' ? 'selected' : ''}>WPA / WPA2 / WPA3</option>
+              <option value="WEP" ${q.wifiSec === 'WEP' ? 'selected' : ''}>WEP</option>
+              <option value="nopass" ${q.wifiSec === 'nopass' ? 'selected' : ''}>Open (No Password)</option>
+            </select>
+          </div>
+        `
+        : `
+          <div class="field-group">
+            <label for="qr-text-input">URL or Text</label>
+            <textarea id="qr-text-input" class="code-textarea" style="min-height:110px;" placeholder="https://example.com">${escapeHtml(
+              q.text
+            )}</textarea>
+          </div>
+        `;
+
+    return `
+      <div class="tool-layout">
+        <div class="controls-panel">
+          <h4>QR Content &amp; Style</h4>
+          <div class="sig-tabs" style="grid-template-columns: repeat(2, 1fr);">
+            <button type="button" class="sig-tab ${q.mode === 'text' ? 'active' : ''}" data-qr-mode="text">Link / Text</button>
+            <button type="button" class="sig-tab ${q.mode === 'wifi' ? 'active' : ''}" data-qr-mode="wifi">Wi-Fi Login</button>
+          </div>
+          ${inputPanel}
+          <div class="tool-layout" style="gap:12px;">
+            <div class="field-group">
+              <label for="qr-fg">QR Color</label>
+              <input type="color" id="qr-fg" class="input" style="height:38px; padding:3px;" value="${escapeHtml(q.fgColor)}" />
+            </div>
+            <div class="field-group">
+              <label for="qr-bg">Background</label>
+              <input type="color" id="qr-bg" class="input" style="height:38px; padding:3px;" value="${escapeHtml(q.bgColor)}" />
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="qr-ecl">Error Correction</label>
+            <select id="qr-ecl" class="select">
+              <option value="L" ${q.ecl === 'L' ? 'selected' : ''}>Low (7%)</option>
+              <option value="M" ${q.ecl === 'M' ? 'selected' : ''}>Medium (15% - Recommended)</option>
+              <option value="Q" ${q.ecl === 'Q' ? 'selected' : ''}>Quartile (25%)</option>
+              <option value="H" ${q.ecl === 'H' ? 'selected' : ''}>High (30%)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="qr-preview-box">
+          <div id="qr-preview-target"></div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+            <button type="button" class="btn btn-primary" id="btn-qr-dl-png">Download PNG</button>
+            <button type="button" class="btn btn-secondary" id="btn-qr-dl-svg">Download SVG</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function updateQrPreview() {
+    const target = document.getElementById('qr-preview-target');
+    if (!target) return;
+    const q = state.qrData;
+    const payload =
+      q.mode === 'wifi'
+        ? window.UtilityTools.buildWifiPayload({ ssid: q.wifiSsid, password: q.wifiPass, security: q.wifiSec })
+        : q.text;
+
+    if (!payload || !payload.trim() || (q.mode === 'wifi' && !q.wifiSsid.trim())) {
+      target.innerHTML = `<span class="file-sub">Enter content on the left to generate a live QR code.</span>`;
+      return;
+    }
+    try {
+      const out = window.UtilityTools.generateQrOutputs(payload, {
+        fgColor: q.fgColor,
+        bgColor: q.bgColor,
+        ecl: q.ecl,
+        size: 512
+      });
+      target.innerHTML = '';
+      target.appendChild(out.canvas);
+    } catch (err) {
+      target.innerHTML = `<span class="file-sub">${escapeHtml(err.message)}</span>`;
+    }
+  }
+
+  /* ========================================================================
+     15. CSV <-> JSON & MARKDOWN -> PDF UI
+     ======================================================================== */
+  function renderDataConverterBody() {
+    const dc = state.dataConv;
+    const tabsHtml = `
+      <div class="sig-tabs" style="max-width:480px; margin-bottom:16px;">
+        <button type="button" class="sig-tab ${dc.mode === 'csv-to-json' ? 'active' : ''}" data-dc-mode="csv-to-json">CSV → JSON</button>
+        <button type="button" class="sig-tab ${dc.mode === 'json-to-csv' ? 'active' : ''}" data-dc-mode="json-to-csv">JSON → CSV</button>
+        <button type="button" class="sig-tab ${dc.mode === 'md-to-pdf' ? 'active' : ''}" data-dc-mode="md-to-pdf">Markdown → PDF</button>
+      </div>
+    `;
+
+    const label =
+      dc.mode === 'csv-to-json'
+        ? 'Paste CSV (or load a .csv file)'
+        : dc.mode === 'json-to-csv'
+        ? 'Paste JSON array of objects (or load a .json file)'
+        : 'Write or paste Markdown';
+
+    if (dc.mode === 'md-to-pdf') {
+      return `
+        ${tabsHtml}
+        <div class="tool-layout">
+          <div>
+            <div class="thumb-toolbar">
+              <label for="dc-input" style="font-weight:600; font-size:0.9rem;">${label}</label>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="mini-btn" id="btn-dc-sample">Load Sample</button>
+                <label class="mini-btn" style="cursor:pointer;">Load File<input type="file" id="dc-file-input" class="hidden" accept=".md,.txt" /></label>
+              </div>
+            </div>
+            <textarea id="dc-input" class="code-textarea">${escapeHtml(dc.inputText)}</textarea>
+          </div>
+          <div class="controls-panel">
+            <h4>PDF Export Settings</h4>
+            <div class="field-group">
+              <label for="dc-md-title">Output Filename</label>
+              <input type="text" id="dc-md-title" class="input" value="${escapeHtml(dc.mdTitle)}" />
+            </div>
+            <p class="file-sub" style="margin-bottom:14px;">Supports headings (#, ##, ###), bullets (-), quotes (>), code blocks (\`\`\`), and dividers (---).</p>
+            <button type="button" class="btn btn-primary" style="width:100%;" id="btn-run-dc-md" ${state.busy ? 'disabled' : ''}>
+              Convert Markdown to PDF
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      ${tabsHtml}
+      <div class="tool-layout" style="grid-template-columns: 1fr 1fr;">
+        <div>
+          <div class="thumb-toolbar">
+            <label for="dc-input" style="font-weight:600; font-size:0.9rem;">${label}</label>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="mini-btn" id="btn-dc-sample">Sample</button>
+              <label class="mini-btn" style="cursor:pointer;">Load File<input type="file" id="dc-file-input" class="hidden" accept=".csv,.json,.txt" /></label>
+            </div>
+          </div>
+          <textarea id="dc-input" class="code-textarea">${escapeHtml(dc.inputText)}</textarea>
+          <div class="action-bar">
+            <button type="button" class="btn btn-primary" id="btn-run-dc-convert">
+              Convert ${dc.mode === 'csv-to-json' ? 'to JSON' : 'to CSV'}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="thumb-toolbar">
+            <span style="font-weight:600; font-size:0.9rem;">Output</span>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="mini-btn" id="btn-dc-copy" ${!dc.outputText ? 'disabled' : ''}>Copy</button>
+              <button type="button" class="mini-btn" id="btn-dc-dl" ${!dc.outputText ? 'disabled' : ''}>Download</button>
+            </div>
+          </div>
+          <textarea id="dc-output" class="code-textarea" readonly placeholder="Converted result will appear here...">${escapeHtml(
+            dc.outputText
+          )}</textarea>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
      EVENT WIRING FOR ACTIVE TOOL WORKSPACE
      ======================================================================== */
   async function runTask(progressInit, workerFn) {
@@ -1928,6 +2503,323 @@
         window.PdfTools.stripPdfMetadata(md.bytes, md.file.name, onProg)
       );
     });
+
+    // 10. IMAGE COMPRESSOR (TARGET KB) EVENTS
+    bindDropzone('dz-img-compress', (files) => {
+      if (!files[0]) return;
+      state.imgCompressData.file = files[0];
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-ic-reset')?.addEventListener('click', () => {
+      state.imgCompressData.file = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.querySelectorAll('.btn-ic-preset').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        state.imgCompressData.targetKb = Number(btn.getAttribute('data-kb')) || 100;
+        clearResult();
+        renderWorkspace();
+      })
+    );
+    document.getElementById('ic-target-kb')?.addEventListener('input', (e) => {
+      state.imgCompressData.targetKb = Math.max(5, Number(e.target.value) || 100);
+      const runBtn = document.getElementById('btn-run-ic');
+      if (runBtn) runBtn.textContent = `Compress to ≤ ${state.imgCompressData.targetKb} KB`;
+    });
+    document.getElementById('ic-format')?.addEventListener('change', (e) => {
+      state.imgCompressData.format = e.target.value;
+    });
+    document.getElementById('btn-run-ic')?.addEventListener('click', () => {
+      const ic = state.imgCompressData;
+      runTask(`Compressing image under ${ic.targetKb} KB...`, (onProg) =>
+        window.ImageTools.compressImageToTargetKb(ic.file, ic, onProg)
+      );
+    });
+
+    // 11. CONVERT & RESIZE IMAGES EVENTS
+    const handleConvertImgs = (files) => {
+      const valid = files.filter((f) => f.type.startsWith('image/'));
+      if (!valid.length) {
+        state.error = 'Please choose PNG, JPG, or WebP images.';
+        renderWorkspace();
+        return;
+      }
+      clearResult();
+      state.imgConvertData.files.push(...valid);
+      renderWorkspace();
+    };
+    bindDropzone('dz-img-convert', handleConvertImgs);
+    bindDropzone('dz-img-convert-add', handleConvertImgs);
+    document.querySelectorAll('.btn-cv-rm').forEach((b) =>
+      b.addEventListener('click', () => {
+        state.imgConvertData.files.splice(Number(b.getAttribute('data-idx')), 1);
+        clearResult();
+        renderWorkspace();
+      })
+    );
+    document.getElementById('cv-format')?.addEventListener('change', (e) => {
+      state.imgConvertData.format = e.target.value;
+    });
+    document.getElementById('cv-resize-mode')?.addEventListener('change', (e) => {
+      state.imgConvertData.resizeMode = e.target.value;
+      renderWorkspace();
+    });
+    document.getElementById('cv-percent')?.addEventListener('input', (e) => {
+      state.imgConvertData.percent = Number(e.target.value) || 50;
+    });
+    document.getElementById('cv-width')?.addEventListener('input', (e) => {
+      state.imgConvertData.targetWidth = Number(e.target.value) || 1200;
+    });
+    document.getElementById('cv-quality')?.addEventListener('input', (e) => {
+      state.imgConvertData.quality = Number(e.target.value) || 0.9;
+      const lbl = e.target.previousElementSibling;
+      if (lbl) lbl.textContent = `Quality (${Math.round(state.imgConvertData.quality * 100)}%)`;
+    });
+    document.getElementById('btn-run-cv')?.addEventListener('click', () => {
+      const cv = state.imgConvertData;
+      runTask('Converting & resizing images locally...', (onProg) =>
+        window.ImageTools.convertAndResizeImages(cv.files, cv, onProg)
+      );
+    });
+
+    // 12. REMOVE PHOTO EXIF EVENTS
+    bindDropzone('dz-img-exif', async (files) => {
+      const file = files[0];
+      if (!file) return;
+      clearResult();
+      try {
+        const info = await window.ImageTools.inspectImageExif(file);
+        state.imgExifData = { file, info };
+      } catch (err) {
+        state.error = err?.message || 'Unable to inspect image metadata.';
+      }
+      renderWorkspace();
+    });
+    document.getElementById('btn-exif-reset')?.addEventListener('click', () => {
+      state.imgExifData = { file: null, info: null };
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-run-exif')?.addEventListener('click', () => {
+      runTask('Removing EXIF & GPS metadata locally...', (onProg) =>
+        window.ImageTools.stripImageExif(state.imgExifData.file, onProg)
+      );
+    });
+
+    // 13. ZIP CREATOR & EXTRACTOR EVENTS
+    document.querySelectorAll('.sig-tab[data-zip-mode]').forEach((tab) =>
+      tab.addEventListener('click', () => {
+        state.zipData.mode = tab.getAttribute('data-zip-mode');
+        clearResult();
+        renderWorkspace();
+      })
+    );
+    const handleZipCreateFiles = (files) => {
+      if (!files.length) return;
+      clearResult();
+      state.zipData.createFiles.push(...files);
+      renderWorkspace();
+    };
+    bindDropzone('dz-zip-create', handleZipCreateFiles);
+    bindDropzone('dz-zip-create-add', handleZipCreateFiles);
+    document.querySelectorAll('.btn-zip-rm').forEach((b) =>
+      b.addEventListener('click', () => {
+        state.zipData.createFiles.splice(Number(b.getAttribute('data-idx')), 1);
+        clearResult();
+        renderWorkspace();
+      })
+    );
+    document.getElementById('zip-archive-name')?.addEventListener('input', (e) => {
+      state.zipData.archiveName = e.target.value;
+    });
+    document.getElementById('btn-run-zip-create')?.addEventListener('click', () => {
+      const zd = state.zipData;
+      runTask('Packing files into ZIP locally...', (onProg) =>
+        window.UtilityTools.createZipFromFiles(zd.createFiles, zd.archiveName, 6, onProg)
+      );
+    });
+
+    bindDropzone('dz-zip-extract', async (files) => {
+      const file = files[0];
+      if (!file) return;
+      clearResult();
+      try {
+        const info = await window.UtilityTools.inspectZipFile(file);
+        state.zipData.extractFile = file;
+        state.zipData.entries = info.entries;
+      } catch (err) {
+        state.error = err?.message || 'Unable to read this ZIP archive.';
+      }
+      renderWorkspace();
+    });
+    document.getElementById('btn-zip-extract-reset')?.addEventListener('click', () => {
+      state.zipData.extractFile = null;
+      state.zipData.entries = [];
+      clearResult();
+      renderWorkspace();
+    });
+    document.querySelectorAll('.btn-zip-extract-item').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const entry = state.zipData.entries[Number(btn.getAttribute('data-idx'))];
+        if (!entry) return;
+        const blob = await window.UtilityTools.extractZipEntryBlob(entry);
+        const filename = entry.name.split('/').pop() || 'extracted-file';
+        triggerDownload(blob, filename);
+      })
+    );
+
+    // 14. QR CODE GENERATOR EVENTS
+    if (state.activeTool === 'qr-generator') {
+      updateQrPreview();
+    }
+    document.querySelectorAll('.sig-tab[data-qr-mode]').forEach((tab) =>
+      tab.addEventListener('click', () => {
+        state.qrData.mode = tab.getAttribute('data-qr-mode');
+        renderWorkspace();
+      })
+    );
+    document.getElementById('qr-text-input')?.addEventListener('input', (e) => {
+      state.qrData.text = e.target.value;
+      updateQrPreview();
+    });
+    document.getElementById('qr-wifi-ssid')?.addEventListener('input', (e) => {
+      state.qrData.wifiSsid = e.target.value;
+      updateQrPreview();
+    });
+    document.getElementById('qr-wifi-pass')?.addEventListener('input', (e) => {
+      state.qrData.wifiPass = e.target.value;
+      updateQrPreview();
+    });
+    document.getElementById('qr-wifi-sec')?.addEventListener('change', (e) => {
+      state.qrData.wifiSec = e.target.value;
+      updateQrPreview();
+    });
+    document.getElementById('qr-fg')?.addEventListener('input', (e) => {
+      state.qrData.fgColor = e.target.value;
+      updateQrPreview();
+    });
+    document.getElementById('qr-bg')?.addEventListener('input', (e) => {
+      state.qrData.bgColor = e.target.value;
+      updateQrPreview();
+    });
+    document.getElementById('qr-ecl')?.addEventListener('change', (e) => {
+      state.qrData.ecl = e.target.value;
+      updateQrPreview();
+    });
+
+    const exportQr = async (format) => {
+      const q = state.qrData;
+      const payload =
+        q.mode === 'wifi'
+          ? window.UtilityTools.buildWifiPayload({ ssid: q.wifiSsid, password: q.wifiPass, security: q.wifiSec })
+          : q.text;
+      try {
+        const out = window.UtilityTools.generateQrOutputs(payload, {
+          fgColor: q.fgColor,
+          bgColor: q.bgColor,
+          ecl: q.ecl,
+          size: 512
+        });
+        if (format === 'svg') {
+          triggerDownload(out.svgBlob, 'filecrate-qr.svg');
+        } else {
+          const blob = await new Promise((res) => out.canvas.toBlob(res, 'image/png'));
+          triggerDownload(blob, 'filecrate-qr.png');
+        }
+      } catch (err) {
+        state.error = err?.message || 'Could not generate QR code.';
+        renderWorkspace();
+      }
+    };
+    document.getElementById('btn-qr-dl-png')?.addEventListener('click', () => exportQr('png'));
+    document.getElementById('btn-qr-dl-svg')?.addEventListener('click', () => exportQr('svg'));
+
+    // 15. CSV <-> JSON & MARKDOWN -> PDF EVENTS
+    document.querySelectorAll('.sig-tab[data-dc-mode]').forEach((tab) =>
+      tab.addEventListener('click', () => {
+        const nextMode = tab.getAttribute('data-dc-mode');
+        state.dataConv.mode = nextMode;
+        state.dataConv.outputText = '';
+        clearResult();
+        if (nextMode === 'csv-to-json') {
+          state.dataConv.inputText = 'name,role,city\nAlice,Designer,Mumbai\nBob,Developer,Pune';
+        } else if (nextMode === 'json-to-csv') {
+          state.dataConv.inputText = '[\n  { "name": "Alice", "role": "Designer", "city": "Mumbai" },\n  { "name": "Bob", "role": "Developer", "city": "Pune" }\n]';
+        } else {
+          state.dataConv.inputText = '# Project Notes\n\n## Highlights\n- 100% browser-based\n- Zero server uploads\n\n> Exported cleanly via FileCrate.';
+        }
+        renderWorkspace();
+      })
+    );
+
+    document.getElementById('dc-input')?.addEventListener('input', (e) => {
+      state.dataConv.inputText = e.target.value;
+    });
+    document.getElementById('dc-md-title')?.addEventListener('input', (e) => {
+      state.dataConv.mdTitle = e.target.value;
+    });
+    document.getElementById('btn-dc-sample')?.addEventListener('click', () => {
+      const m = state.dataConv.mode;
+      if (m === 'csv-to-json') {
+        state.dataConv.inputText = 'id,product,price,in_stock\n1,Notebook,12.5,true\n2,Pen Pack,4.25,false';
+      } else if (m === 'json-to-csv') {
+        state.dataConv.inputText = '[\n  { "id": 1, "product": "Notebook", "price": 12.5, "in_stock": true },\n  { "id": 2, "product": "Pen Pack", "price": 4.25, "in_stock": false }\n]';
+      } else {
+        state.dataConv.inputText = '# Weekly Summary\n\n## Completed\n- Launched FileCrate offline tools\n- Added CSV, JSON, and Markdown utilities\n\n---\n\n> Ready for sharing.';
+      }
+      state.dataConv.outputText = '';
+      renderWorkspace();
+    });
+    document.getElementById('dc-file-input')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      state.dataConv.inputText = await file.text();
+      state.dataConv.outputText = '';
+      renderWorkspace();
+    });
+
+    document.getElementById('btn-run-dc-convert')?.addEventListener('click', () => {
+      clearResult();
+      try {
+        const dc = state.dataConv;
+        dc.outputText =
+          dc.mode === 'csv-to-json'
+            ? window.UtilityTools.csvToJson(dc.inputText)
+            : window.UtilityTools.jsonToCsv(dc.inputText);
+      } catch (err) {
+        state.error = err?.message || 'Conversion failed.';
+      }
+      renderWorkspace();
+    });
+
+    document.getElementById('btn-dc-copy')?.addEventListener('click', async () => {
+      if (!state.dataConv.outputText) return;
+      await navigator.clipboard?.writeText(state.dataConv.outputText);
+      const btn = document.getElementById('btn-dc-copy');
+      if (btn) {
+        btn.textContent = 'Copied!';
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+        }, 1200);
+      }
+    });
+
+    document.getElementById('btn-dc-dl')?.addEventListener('click', () => {
+      const dc = state.dataConv;
+      if (!dc.outputText) return;
+      const isJson = dc.mode === 'csv-to-json';
+      const blob = new Blob([dc.outputText], { type: isJson ? 'application/json' : 'text/csv' });
+      triggerDownload(blob, isJson ? 'converted.json' : 'converted.csv');
+    });
+
+    document.getElementById('btn-run-dc-md')?.addEventListener('click', () => {
+      const dc = state.dataConv;
+      runTask('Rendering Markdown to PDF locally...', (onProg) =>
+        window.UtilityTools.markdownToPdf(dc.inputText, dc.mdTitle, onProg)
+      );
+    });
   }
 
   /* ========================================================================
@@ -1977,6 +2869,22 @@
     document.querySelectorAll('.tool-card[data-tool]').forEach((card) => {
       card.addEventListener('click', () => {
         selectTool(card.getAttribute('data-tool'));
+      });
+    });
+
+    document.querySelectorAll('.category-tab[data-category]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const cat = tab.getAttribute('data-category');
+        state.activeCategory = cat;
+        document.querySelectorAll('.category-tab').forEach((t) => {
+          const active = t.getAttribute('data-category') === cat;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('.tool-card[data-category]').forEach((card) => {
+          const matches = cat === 'all' || card.getAttribute('data-category') === cat;
+          card.classList.toggle('hidden', !matches);
+        });
       });
     });
 

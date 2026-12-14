@@ -24,10 +24,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
-  <!-- Client-Side PDF Libraries (100% Local Processing) -->
+  <!-- Client-Side PDF & Utility Libraries (100% Local Processing) -->
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 
   <link rel="stylesheet" href="css/styles.css" />
 </head>
@@ -76,7 +77,7 @@
           </div>
           <h1 class="hero-title">Clean, private file &amp; PDF tools.<br /><span class="hero-accent">Your files never leave your device.</span></h1>
           <p class="hero-subtitle">
-            Merge, split, compress, watermark, and convert PDFs instantly on your own machine. No accounts, no file size paywalls, no cloud storage.
+            Merge, split, compress, sign, and convert PDFs &amp; images instantly on your own machine. No accounts, no file size paywalls, no cloud storage.
           </p>
         </div>
       </section>
@@ -88,13 +89,21 @@
           <div id="workspace-host" class="workspace-host hidden" aria-live="polite"></div>
 
           <!-- Tool Cards Grid -->
-          <div class="section-head" id="tools-grid-head">
-            <h2>Choose a tool</h2>
-            <p>Everything executes locally using WebAssembly &amp; JavaScript.</p>
+          <div class="section-head tools-header-row" id="tools-grid-head">
+            <div>
+              <h2>Choose a tool</h2>
+              <p>Everything executes locally using WebAssembly &amp; JavaScript.</p>
+            </div>
+            <div class="category-tabs" role="tablist" aria-label="Filter tools by category">
+              <button type="button" class="category-tab active" data-category="all" role="tab" aria-selected="true">All Tools (15)</button>
+              <button type="button" class="category-tab" data-category="pdf" role="tab" aria-selected="false">PDF Tools (9)</button>
+              <button type="button" class="category-tab" data-category="image" role="tab" aria-selected="false">Image Tools (3)</button>
+              <button type="button" class="category-tab" data-category="utility" role="tab" aria-selected="false">Utilities (3)</button>
+            </div>
           </div>
 
           <div class="tools-grid" id="tools-grid">
-            <button type="button" class="tool-card" data-tool="merge">
+            <button type="button" class="tool-card" data-tool="merge" data-category="pdf">
               <div class="tool-icon icon-blue" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
               </div>
@@ -105,7 +114,7 @@
               <span class="tool-arrow" aria-hidden="true">→</span>
             </button>
 
-            <button type="button" class="tool-card" data-tool="split">
+            <button type="button" class="tool-card" data-tool="split" data-category="pdf">
               <div class="tool-icon icon-purple" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/></svg>
               </div>
@@ -116,7 +125,7 @@
               <span class="tool-arrow" aria-hidden="true">→</span>
             </button>
 
-            <button type="button" class="tool-card" data-tool="compress">
+            <button type="button" class="tool-card" data-tool="compress" data-category="pdf">
               <div class="tool-icon icon-emerald" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
               </div>
@@ -127,7 +136,7 @@
               <span class="tool-arrow" aria-hidden="true">→</span>
             </button>
 
-            <button type="button" class="tool-card" data-tool="watermark">
+            <button type="button" class="tool-card" data-tool="watermark" data-category="pdf">
               <div class="tool-icon icon-amber" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
               </div>
@@ -138,7 +147,7 @@
               <span class="tool-arrow" aria-hidden="true">→</span>
             </button>
 
-            <button type="button" class="tool-card" data-tool="img-to-pdf">
+            <button type="button" class="tool-card" data-tool="img-to-pdf" data-category="pdf">
               <div class="tool-icon icon-rose" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
               </div>
@@ -149,7 +158,7 @@
               <span class="tool-arrow" aria-hidden="true">→</span>
             </button>
 
-            <button type="button" class="tool-card" data-tool="pdf-to-img">
+            <button type="button" class="tool-card" data-tool="pdf-to-img" data-category="pdf">
               <div class="tool-icon icon-cyan" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               </div>
@@ -160,7 +169,7 @@
               <span class="tool-arrow" aria-hidden="true">→</span>
             </button>
 
-            <button type="button" class="tool-card" data-tool="sign">
+            <button type="button" class="tool-card" data-tool="sign" data-category="pdf">
               <div class="tool-icon icon-indigo" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
               </div>
@@ -171,7 +180,7 @@
               <span class="tool-arrow" aria-hidden="true">→</span>
             </button>
 
-            <button type="button" class="tool-card" data-tool="page-numbers">
+            <button type="button" class="tool-card" data-tool="page-numbers" data-category="pdf">
               <div class="tool-icon icon-teal" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
               </div>
@@ -182,13 +191,79 @@
               <span class="tool-arrow" aria-hidden="true">→</span>
             </button>
 
-            <button type="button" class="tool-card" data-tool="strip-metadata">
+            <button type="button" class="tool-card" data-tool="strip-metadata" data-category="pdf">
               <div class="tool-icon icon-slate" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
               </div>
               <div class="tool-card-body">
                 <h3>Strip Metadata</h3>
                 <p>Inspect and remove hidden author, software, and date tags.</p>
+              </div>
+              <span class="tool-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="tool-card" data-tool="img-compress" data-category="image">
+              <div class="tool-icon icon-emerald" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div class="tool-card-body">
+                <h3>Image Compressor (KB)</h3>
+                <p>Shrink JPG or WebP photos under an exact KB target size.</p>
+              </div>
+              <span class="tool-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="tool-card" data-tool="img-convert" data-category="image">
+              <div class="tool-icon icon-blue" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              </div>
+              <div class="tool-card-body">
+                <h3>Convert &amp; Resize Images</h3>
+                <p>Batch convert PNG, JPG, and WebP or resize dimensions.</p>
+              </div>
+              <span class="tool-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="tool-card" data-tool="img-exif" data-category="image">
+              <div class="tool-icon icon-rose" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><line x1="9" y1="7" x2="15" y2="13"/><line x1="15" y1="7" x2="9" y2="13"/></svg>
+              </div>
+              <div class="tool-card-body">
+                <h3>Remove Photo EXIF</h3>
+                <p>Inspect and strip hidden GPS, camera, and date metadata.</p>
+              </div>
+              <span class="tool-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="tool-card" data-tool="zip-tool" data-category="utility">
+              <div class="tool-icon icon-amber" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
+              </div>
+              <div class="tool-card-body">
+                <h3>ZIP Creator &amp; Extractor</h3>
+                <p>Bundle files into a .zip or inspect and extract archives locally.</p>
+              </div>
+              <span class="tool-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="tool-card" data-tool="qr-generator" data-category="utility">
+              <div class="tool-icon icon-indigo" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><line x1="18" y1="14" x2="21" y2="14"/><line x1="14" y1="20" x2="21" y2="20"/><line x1="21" y1="17" x2="21" y2="21"/></svg>
+              </div>
+              <div class="tool-card-body">
+                <h3>QR Code Generator</h3>
+                <p>Create offline PNG/SVG QR codes for links, Wi-Fi, or text.</p>
+              </div>
+              <span class="tool-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="tool-card" data-tool="data-converter" data-category="utility">
+              <div class="tool-icon icon-teal" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              </div>
+              <div class="tool-card-body">
+                <h3>CSV ↔ JSON &amp; Markdown</h3>
+                <p>Convert CSV/JSON data or render Markdown notes to clean PDF.</p>
               </div>
               <span class="tool-arrow" aria-hidden="true">→</span>
             </button>
@@ -294,6 +369,8 @@
 
   <script src="js/config.js" defer></script>
   <script src="js/pdf-tools.js" defer></script>
+  <script src="js/image-tools.js" defer></script>
+  <script src="js/utility-tools.js" defer></script>
   <script src="js/app.js" defer></script>
 </body>
 </html>
