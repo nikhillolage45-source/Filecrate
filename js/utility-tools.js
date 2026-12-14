@@ -418,6 +418,83 @@
     };
   }
 
+  /* ========================================================================
+     4. CRYPTO FILE HASH CHECKER (Web Crypto API)
+     ======================================================================== */
+  function bufToHex(buffer) {
+    return Array.from(new Uint8Array(buffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  async function computeFileHashes(file) {
+    if (!global.crypto || !global.crypto.subtle) {
+      throw new Error('Web Crypto API is unavailable in this browser context.');
+    }
+    const buf = await file.arrayBuffer();
+    const algos = ['SHA-256', 'SHA-512', 'SHA-384', 'SHA-1'];
+    const results = {};
+    for (const alg of algos) {
+      const digest = await global.crypto.subtle.digest(alg, buf);
+      results[alg] = bufToHex(digest);
+    }
+    return results;
+  }
+
+  /* ========================================================================
+     5. TEXT DIFF, WORD COUNTER & BASE64
+     ======================================================================== */
+  function computeLineDiff(textA, textB) {
+    const a = String(textA ?? '').split(/\r?\n/);
+    const b = String(textB ?? '').split(/\r?\n/);
+    const max = Math.max(a.length, b.length);
+    const diffs = [];
+    for (let i = 0; i < max; i++) {
+      const left = a[i];
+      const right = b[i];
+      if (left === right) {
+        diffs.push({ line: i + 1, status: 'same', left: left ?? '', right: right ?? '' });
+      } else if (left === undefined) {
+        diffs.push({ line: i + 1, status: 'added', left: '', right });
+      } else if (right === undefined) {
+        diffs.push({ line: i + 1, status: 'removed', left, right: '' });
+      } else {
+        diffs.push({ line: i + 1, status: 'changed', left, right });
+      }
+    }
+    return diffs;
+  }
+
+  function computeTextStats(text) {
+    const str = String(text ?? '');
+    const trimmed = str.trim();
+    const words = trimmed ? trimmed.split(/\s+/).length : 0;
+    const chars = str.length;
+    const charsNoSpaces = str.replace(/\s/g, '').length;
+    const lines = str ? str.split(/\r?\n/).length : 0;
+    const readingMins = Math.max(1, Math.ceil(words / 200));
+    return { words, chars, charsNoSpaces, lines, readingMins: words === 0 ? 0 : readingMins };
+  }
+
+  function encodeBase64Utf8(str) {
+    const bytes = new TextEncoder().encode(String(str ?? ''));
+    let binary = '';
+    bytes.forEach((b) => {
+      binary += String.fromCharCode(b);
+    });
+    return global.btoa(binary);
+  }
+
+  function decodeBase64Utf8(b64) {
+    const clean = String(b64 ?? '').trim();
+    const binary = global.atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
+  }
+
   global.UtilityTools = {
     createZipFromFiles,
     inspectZipFile,
@@ -426,6 +503,11 @@
     generateQrOutputs,
     csvToJson,
     jsonToCsv,
-    markdownToPdf
+    markdownToPdf,
+    computeFileHashes,
+    computeLineDiff,
+    computeTextStats,
+    encodeBase64Utf8,
+    decodeBase64Utf8
   };
 })(window);

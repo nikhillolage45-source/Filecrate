@@ -1009,6 +1009,116 @@ button {
   border-color: var(--primary);
 }
 
+.tools-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.tool-search-wrap {
+  min-width: 230px;
+}
+
+.tool-search-input {
+  padding: 8px 12px;
+  font-size: 0.86rem;
+}
+
+.local-counter-line {
+  margin-top: 10px !important;
+  font-size: 0.86rem !important;
+  color: var(--emerald) !important;
+}
+
+.crop-stage-wrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  user-select: none;
+  touch-action: none;
+}
+
+.crop-stage-wrap canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.crop-box-overlay {
+  position: absolute;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.48), 0 0 0 1px var(--primary);
+  cursor: move;
+  box-sizing: border-box;
+}
+
+.hash-verify-box {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.hash-verify-box.match {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+.hash-verify-box.mismatch {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.stats-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.stat-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.diff-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.diff-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+}
+
+.diff-row.changed { background: rgba(217, 119, 6, 0.12); }
+.diff-row.added { background: var(--emerald-soft); }
+.diff-row.removed { background: var(--danger-soft); }
+
+.diff-cell {
+  padding: 5px 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diff-ln {
+  color: var(--text-subtle);
+  text-align: right;
+  border-right: 1px solid var(--border);
+}
+
 /* Progress & Result Banner */
 .action-bar {
   display: flex;

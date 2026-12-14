@@ -116,6 +116,27 @@
       subtitle: 'Convert structured data or turn Markdown notes into a formatted PDF.',
       accept: '.csv,.json,.md,.txt',
       multiple: false
+    },
+    'img-crop': {
+      id: 'img-crop',
+      title: 'Passport & Photo Cropper',
+      subtitle: 'Crop photos to Passport, 1:1, or 16:9 ratios, rotate, and flip locally.',
+      accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp',
+      multiple: false
+    },
+    'hash-checker': {
+      id: 'hash-checker',
+      title: 'SHA-256 File Checker',
+      subtitle: 'Compute SHA-256/384/512/1 checksums and verify integrity offline.',
+      accept: '*/*',
+      multiple: false
+    },
+    'text-tools': {
+      id: 'text-tools',
+      title: 'Text Diff, Counter & Base64',
+      subtitle: 'Compare text differences, count words/cases, or encode Base64.',
+      accept: '.txt,.md,.json,.csv,.log',
+      multiple: false
     }
   };
 
@@ -179,9 +200,38 @@
       fields: null
     },
     activeCategory: 'all',
+    searchQuery: '',
     imgCompressData: { file: null, targetKb: 100, format: 'image/jpeg', maxWidth: 0 },
     imgConvertData: { files: [], format: 'image/webp', quality: 0.9, resizeMode: 'original', percent: 50, targetWidth: 1200 },
     imgExifData: { file: null, info: null },
+    imgCropData: {
+      file: null,
+      imgEl: null,
+      preset: 'passport',
+      rotateDeg: 0,
+      flipH: false,
+      cropX: 0.15,
+      cropY: 0.1,
+      cropW: 0.7,
+      cropH: 0.8,
+      format: 'image/jpeg',
+      outWidth: 413,
+      outHeight: 531
+    },
+    hashData: {
+      file: null,
+      hashes: null,
+      expected: ''
+    },
+    textToolData: {
+      mode: 'diff',
+      diffA: 'Hello FileCrate\nLine two original\nLine three',
+      diffB: 'Hello FileCrate\nLine two updated\nLine three\nLine four added',
+      diffResult: null,
+      counterText: 'FileCrate processes every PDF, photo, and file directly inside your browser.',
+      b64Input: 'Hello FileCrate!',
+      b64Output: ''
+    },
     zipData: {
       mode: 'create',
       createFiles: [],
@@ -283,10 +333,41 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function readPrivacyStats() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('filecrate_stats') || '{}');
+      return {
+        files: Number(raw.files) || 0,
+        bytes: Number(raw.bytes) || 0
+      };
+    } catch {
+      return { files: 0, bytes: 0 };
+    }
+  }
+
+  function recordPrivacyUsage(bytesDelta = 0) {
+    const stats = readPrivacyStats();
+    stats.files += 1;
+    stats.bytes += Math.max(0, Number(bytesDelta) || 0);
+    localStorage.setItem('filecrate_stats', JSON.stringify(stats));
+    renderPrivacyCounter();
+  }
+
+  function renderPrivacyCounter() {
+    const el = document.getElementById('privacy-counter-banner');
+    if (!el) return;
+    const stats = readPrivacyStats();
+    const sizeLabel = window.PdfTools ? window.PdfTools.formatBytes(stats.bytes) : `${stats.bytes} B`;
+    el.innerHTML = `Your browser stats: <strong>${stats.files} file${stats.files === 1 ? '' : 's'}</strong> (${escapeHtml(
+      sizeLabel
+    )}) processed privately • <strong>0 bytes</strong> uploaded.`;
+  }
+
   function setResult(resultObj) {
     revokeResultUrl();
     state.result = resultObj;
     state.resultUrl = URL.createObjectURL(resultObj.blob);
+    recordPrivacyUsage(resultObj.originalSize || resultObj.size || 0);
     triggerDownload(resultObj.blob, resultObj.filename);
   }
 
@@ -470,6 +551,9 @@
     if (state.activeTool === 'zip-tool') bodyHtml = renderZipToolBody();
     if (state.activeTool === 'qr-generator') bodyHtml = renderQrGeneratorBody();
     if (state.activeTool === 'data-converter') bodyHtml = renderDataConverterBody();
+    if (state.activeTool === 'img-crop') bodyHtml = renderImgCropBody();
+    if (state.activeTool === 'hash-checker') bodyHtml = renderHashCheckerBody();
+    if (state.activeTool === 'text-tools') bodyHtml = renderTextToolsBody();
 
     const statusHtml = state.error
       ? `<div class="status-box error">${escapeHtml(state.error)}</div>`
@@ -1782,6 +1866,321 @@
   }
 
   /* ========================================================================
+     16. PASSPORT & PHOTO CROPPER UI
+     ======================================================================== */
+  function getCropAspectAndOutput(preset) {
+    if (preset === 'passport') return { ratio: 35 / 45, outWidth: 413, outHeight: 531 };
+    if (preset === 'us-passport') return { ratio: 1, outWidth: 600, outHeight: 600 };
+    if (preset === '1:1') return { ratio: 1, outWidth: 0, outHeight: 0 };
+    if (preset === '16:9') return { ratio: 16 / 9, outWidth: 0, outHeight: 0 };
+    return { ratio: 0, outWidth: 0, outHeight: 0 };
+  }
+
+  function applyCropPresetToBox(preset) {
+    const ic = state.imgCropData;
+    const cfg = getCropAspectAndOutput(preset);
+    ic.preset = preset;
+    ic.outWidth = cfg.outWidth;
+    ic.outHeight = cfg.outHeight;
+
+    if (!ic.imgEl || cfg.ratio === 0) {
+      ic.cropX = 0.1;
+      ic.cropY = 0.1;
+      ic.cropW = 0.8;
+      ic.cropH = 0.8;
+      return;
+    }
+
+    const swap = ic.rotateDeg === 90 || ic.rotateDeg === 270;
+    const imgW = swap ? ic.imgEl.naturalHeight : ic.imgEl.naturalWidth;
+    const imgH = swap ? ic.imgEl.naturalWidth : ic.imgEl.naturalHeight;
+    const imgRatio = imgW / imgH;
+
+    // cropW / cropH * imgRatio = targetRatio => cropH = cropW * imgRatio / targetRatio
+    let cw = 0.72;
+    let ch = (cw * imgRatio) / cfg.ratio;
+    if (ch > 0.88) {
+      ch = 0.88;
+      cw = (ch * cfg.ratio) / imgRatio;
+    }
+    ic.cropW = Math.min(0.95, Math.max(0.12, cw));
+    ic.cropH = Math.min(0.95, Math.max(0.12, ch));
+    ic.cropX = (1 - ic.cropW) / 2;
+    ic.cropY = (1 - ic.cropH) / 2;
+  }
+
+  function renderImgCropBody() {
+    const ic = state.imgCropData;
+    if (!ic.file) {
+      return renderDropzoneHtml({
+        id: 'dz-img-crop',
+        title: 'Drop a photo to crop, rotate, or make a Passport photo',
+        subtitle: 'Drag the crop frame directly on your image. 100% private.',
+        accept: TOOLS_META['img-crop'].accept,
+        multiple: false,
+        buttonText: 'Choose Photo'
+      });
+    }
+
+    return `
+      <div class="thumb-toolbar">
+        <div>
+          <strong>${escapeHtml(ic.file.name)}</strong>
+          <span class="file-sub"> • Drag the crop box on the photo</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="mini-btn" id="btn-crop-rot">↻ Rotate 90°</button>
+          <button type="button" class="mini-btn" id="btn-crop-flip">⇄ Flip</button>
+          <button type="button" class="mini-btn" id="btn-crop-reset">Change Photo</button>
+        </div>
+      </div>
+
+      <div class="tool-layout">
+        <div class="preview-stage">
+          <div class="crop-stage-wrap" id="crop-stage-wrap">
+            <canvas id="crop-preview-canvas"></canvas>
+            <div class="crop-box-overlay" id="crop-box-overlay"></div>
+          </div>
+        </div>
+
+        <div class="controls-panel">
+          <h4>Crop &amp; Aspect Ratio</h4>
+          <div class="field-group">
+            <label for="crop-preset">Preset Ratio</label>
+            <select id="crop-preset" class="select">
+              <option value="passport" ${ic.preset === 'passport' ? 'selected' : ''}>Passport (35×45 mm • 413×531 px)</option>
+              <option value="us-passport" ${ic.preset === 'us-passport' ? 'selected' : ''}>US / India Square ID (2×2 in • 600×600 px)</option>
+              <option value="1:1" ${ic.preset === '1:1' ? 'selected' : ''}>1:1 Square</option>
+              <option value="16:9" ${ic.preset === '16:9' ? 'selected' : ''}>16:9 Widescreen</option>
+              <option value="free" ${ic.preset === 'free' ? 'selected' : ''}>Custom / Freeform</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="crop-scale">Crop Frame Size</label>
+            <div class="range-row">
+              <input type="range" id="crop-scale" min="0.2" max="1.0" step="0.02" value="${ic.cropW}" />
+              <span class="range-val" id="crop-scale-val">${Math.round(ic.cropW * 100)}%</span>
+            </div>
+          </div>
+          ${
+            ic.preset === 'free'
+              ? `<div class="field-group">
+                  <label for="crop-height-scale">Crop Height</label>
+                  <div class="range-row">
+                    <input type="range" id="crop-height-scale" min="0.2" max="1.0" step="0.02" value="${ic.cropH}" />
+                    <span class="range-val" id="crop-height-val">${Math.round(ic.cropH * 100)}%</span>
+                  </div>
+                </div>`
+              : ''
+          }
+          <div class="field-group">
+            <label for="crop-format">Output Format</label>
+            <select id="crop-format" class="select">
+              <option value="image/jpeg" ${ic.format === 'image/jpeg' ? 'selected' : ''}>JPG</option>
+              <option value="image/png" ${ic.format === 'image/png' ? 'selected' : ''}>PNG</option>
+              <option value="image/webp" ${ic.format === 'image/webp' ? 'selected' : ''}>WebP</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-primary" style="width:100%;" id="btn-run-crop" ${state.busy ? 'disabled' : ''}>
+            Crop &amp; Download Photo
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function updateCropBoxOverlay() {
+    const box = document.getElementById('crop-box-overlay');
+    const ic = state.imgCropData;
+    if (!box) return;
+    box.style.left = `${ic.cropX * 100}%`;
+    box.style.top = `${ic.cropY * 100}%`;
+    box.style.width = `${ic.cropW * 100}%`;
+    box.style.height = `${ic.cropH * 100}%`;
+  }
+
+  function paintCropCanvas() {
+    const ic = state.imgCropData;
+    const canvas = document.getElementById('crop-preview-canvas');
+    if (!canvas || !ic.imgEl) return;
+    const img = ic.imgEl;
+    const swap = ic.rotateDeg === 90 || ic.rotateDeg === 270;
+    const orientedW = swap ? img.naturalHeight : img.naturalWidth;
+    const orientedH = swap ? img.naturalWidth : img.naturalHeight;
+    const scale = Math.min(1, 460 / orientedW, 380 / orientedH);
+    canvas.width = Math.max(1, Math.round(orientedW * scale));
+    canvas.height = Math.max(1, Math.round(orientedH * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((ic.rotateDeg * Math.PI) / 180);
+    if (ic.flipH) ctx.scale(-1, 1);
+    ctx.drawImage(img, (-img.naturalWidth * scale) / 2, (-img.naturalHeight * scale) / 2, img.naturalWidth * scale, img.naturalHeight * scale);
+    ctx.restore();
+    updateCropBoxOverlay();
+  }
+
+  /* ========================================================================
+     17. SHA-256 FILE CHECKER UI
+     ======================================================================== */
+  function renderHashCheckerBody() {
+    const hd = state.hashData;
+    if (!hd.file) {
+      return renderDropzoneHtml({
+        id: 'dz-hash',
+        title: 'Drop any file to compute SHA-256 / SHA-512 checksums',
+        subtitle: 'Verify downloaded software or confirm two files are identical locally.',
+        accept: '*/*',
+        multiple: false,
+        buttonText: 'Choose File'
+      });
+    }
+
+    const rowsHtml = Object.entries(hd.hashes || {})
+      .map(
+        ([alg, hex]) => `
+        <tr>
+          <th>${escapeHtml(alg)}</th>
+          <td>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <span style="word-break:break-all;">${escapeHtml(hex)}</span>
+              <button type="button" class="mini-btn btn-copy-hash" data-hash="${escapeHtml(hex)}">Copy</button>
+            </div>
+          </td>
+        </tr>`
+      )
+      .join('');
+
+    const expectedClean = (hd.expected || '').trim().toLowerCase();
+    let verifyHtml = '';
+    if (expectedClean && hd.hashes) {
+      const matchedAlg = Object.entries(hd.hashes).find(([, v]) => v.toLowerCase() === expectedClean)?.[0];
+      verifyHtml = matchedAlg
+        ? `<div class="hash-verify-box match">✓ Verified Match! Matches ${escapeHtml(matchedAlg)} checksum.</div>`
+        : `<div class="hash-verify-box mismatch">✕ Mismatch: Does not match SHA-256, SHA-512, SHA-384, or SHA-1.</div>`;
+    }
+
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">SHA</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(hd.file.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(hd.file.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-hash-reset">Check Another File</button>
+        </div>
+      </div>
+
+      <div class="controls-panel">
+        <h4>Computed Checksums (Web Crypto API)</h4>
+        <table class="meta-table">
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="field-group" style="margin-bottom:0;">
+          <label for="hash-expected-input">Compare Against Expected Checksum (optional)</label>
+          <input type="text" id="hash-expected-input" class="input" placeholder="Paste SHA-256 or SHA-512 hash here to verify..." value="${escapeHtml(
+            hd.expected
+          )}" />
+        </div>
+        <div id="hash-verify-slot">${verifyHtml}</div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     18. TEXT DIFF, WORD COUNTER & BASE64 UI
+     ======================================================================== */
+  function renderTextToolsBody() {
+    const tt = state.textToolData;
+    const tabsHtml = `
+      <div class="sig-tabs" style="max-width:480px; margin-bottom:16px;">
+        <button type="button" class="sig-tab ${tt.mode === 'diff' ? 'active' : ''}" data-tt-mode="diff">Text Diff</button>
+        <button type="button" class="sig-tab ${tt.mode === 'counter' ? 'active' : ''}" data-tt-mode="counter">Word Counter &amp; Case</button>
+        <button type="button" class="sig-tab ${tt.mode === 'base64' ? 'active' : ''}" data-tt-mode="base64">Base64 Encode/Decode</button>
+      </div>
+    `;
+
+    if (tt.mode === 'diff') {
+      const diffs = tt.diffResult || window.UtilityTools.computeLineDiff(tt.diffA, tt.diffB);
+      const changedCount = diffs.filter((d) => d.status !== 'same').length;
+      const rowsHtml = diffs
+        .map(
+          (d) => `
+          <div class="diff-row ${d.status}">
+            <div class="diff-cell diff-ln">${d.line}</div>
+            <div class="diff-cell">${escapeHtml(d.left)}</div>
+            <div class="diff-cell">${escapeHtml(d.right)}</div>
+          </div>`
+        )
+        .join('');
+
+      return `
+        ${tabsHtml}
+        <div class="tool-layout" style="grid-template-columns:1fr 1fr; margin-bottom:14px;">
+          <div>
+            <label for="tt-diff-a" style="display:block; font-weight:600; font-size:0.86rem; margin-bottom:6px;">Original Text</label>
+            <textarea id="tt-diff-a" class="code-textarea" style="min-height:150px;">${escapeHtml(tt.diffA)}</textarea>
+          </div>
+          <div>
+            <label for="tt-diff-b" style="display:block; font-weight:600; font-size:0.86rem; margin-bottom:6px;">Modified Text</label>
+            <textarea id="tt-diff-b" class="code-textarea" style="min-height:150px;">${escapeHtml(tt.diffB)}</textarea>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+          <strong>Line Comparison (${changedCount} difference${changedCount === 1 ? '' : 's'})</strong>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-tt-run-diff">Compare Lines</button>
+        </div>
+        <div class="diff-list">${rowsHtml}</div>
+      `;
+    }
+
+    if (tt.mode === 'counter') {
+      const st = window.UtilityTools.computeTextStats(tt.counterText);
+      return `
+        ${tabsHtml}
+        <textarea id="tt-counter-input" class="code-textarea" style="min-height:180px;">${escapeHtml(tt.counterText)}</textarea>
+        <div class="stats-pills" id="tt-stats-pills">
+          <span class="stat-pill">${st.words} Words</span>
+          <span class="stat-pill">${st.chars} Characters</span>
+          <span class="stat-pill">${st.charsNoSpaces} No-Space Chars</span>
+          <span class="stat-pill">${st.lines} Lines</span>
+          <span class="stat-pill">~${st.readingMins} min read</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm btn-tt-case" data-case="upper">UPPERCASE</button>
+          <button type="button" class="btn btn-secondary btn-sm btn-tt-case" data-case="lower">lowercase</button>
+          <button type="button" class="btn btn-secondary btn-sm btn-tt-case" data-case="title">Title Case</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-copy-counter">Copy Text</button>
+        </div>
+      `;
+    }
+
+    return `
+      ${tabsHtml}
+      <div class="tool-layout" style="grid-template-columns:1fr 1fr;">
+        <div>
+          <label for="tt-b64-in" style="display:block; font-weight:600; font-size:0.86rem; margin-bottom:6px;">Input</label>
+          <textarea id="tt-b64-in" class="code-textarea" style="min-height:180px;">${escapeHtml(tt.b64Input)}</textarea>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-tt-b64-enc">Encode → Base64</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-b64-dec">Decode Base64 → Text</button>
+          </div>
+        </div>
+        <div>
+          <div class="thumb-toolbar">
+            <span style="font-weight:600; font-size:0.86rem;">Result</span>
+            <button type="button" class="mini-btn" id="btn-tt-b64-copy" ${!tt.b64Output ? 'disabled' : ''}>Copy</button>
+          </div>
+          <textarea id="tt-b64-out" class="code-textarea" readonly style="min-height:180px;">${escapeHtml(tt.b64Output)}</textarea>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
      EVENT WIRING FOR ACTIVE TOOL WORKSPACE
      ======================================================================== */
   async function runTask(progressInit, workerFn) {
@@ -2820,6 +3219,241 @@
         window.UtilityTools.markdownToPdf(dc.inputText, dc.mdTitle, onProg)
       );
     });
+
+    // 16. PASSPORT & PHOTO CROPPER EVENTS
+    bindDropzone('dz-img-crop', async (files) => {
+      const file = files[0];
+      if (!file) return;
+      clearResult();
+      try {
+        const imgEl = await window.ImageTools.loadImageFromFile(file);
+        state.imgCropData.file = file;
+        state.imgCropData.imgEl = imgEl;
+        state.imgCropData.rotateDeg = 0;
+        state.imgCropData.flipH = false;
+        applyCropPresetToBox(state.imgCropData.preset);
+      } catch (err) {
+        state.error = err?.message || 'Unable to load image.';
+      }
+      renderWorkspace();
+    });
+
+    if (state.activeTool === 'img-crop' && state.imgCropData.imgEl) {
+      paintCropCanvas();
+    }
+
+    document.getElementById('btn-crop-reset')?.addEventListener('click', () => {
+      state.imgCropData.file = null;
+      state.imgCropData.imgEl = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-crop-rot')?.addEventListener('click', () => {
+      state.imgCropData.rotateDeg = (state.imgCropData.rotateDeg + 90) % 360;
+      applyCropPresetToBox(state.imgCropData.preset);
+      renderWorkspace();
+    });
+    document.getElementById('btn-crop-flip')?.addEventListener('click', () => {
+      state.imgCropData.flipH = !state.imgCropData.flipH;
+      renderWorkspace();
+    });
+    document.getElementById('crop-preset')?.addEventListener('change', (e) => {
+      applyCropPresetToBox(e.target.value);
+      renderWorkspace();
+    });
+    document.getElementById('crop-format')?.addEventListener('change', (e) => {
+      state.imgCropData.format = e.target.value;
+    });
+    document.getElementById('crop-scale')?.addEventListener('input', (e) => {
+      const ic = state.imgCropData;
+      const newW = Number(e.target.value);
+      const cfg = getCropAspectAndOutput(ic.preset);
+      ic.cropW = newW;
+      if (cfg.ratio > 0 && ic.imgEl) {
+        const swap = ic.rotateDeg === 90 || ic.rotateDeg === 270;
+        const imgW = swap ? ic.imgEl.naturalHeight : ic.imgEl.naturalWidth;
+        const imgH = swap ? ic.imgEl.naturalWidth : ic.imgEl.naturalHeight;
+        const ch = (newW * (imgW / imgH)) / cfg.ratio;
+        if (ch <= 1) {
+          ic.cropH = ch;
+        } else {
+          ic.cropH = 1;
+          ic.cropW = cfg.ratio / (imgW / imgH);
+        }
+      }
+      ic.cropX = Math.min(ic.cropX, 1 - ic.cropW);
+      ic.cropY = Math.min(ic.cropY, 1 - ic.cropH);
+      document.getElementById('crop-scale-val').textContent = `${Math.round(ic.cropW * 100)}%`;
+      updateCropBoxOverlay();
+    });
+    document.getElementById('crop-height-scale')?.addEventListener('input', (e) => {
+      const ic = state.imgCropData;
+      ic.cropH = Number(e.target.value);
+      ic.cropY = Math.min(ic.cropY, 1 - ic.cropH);
+      document.getElementById('crop-height-val').textContent = `${Math.round(ic.cropH * 100)}%`;
+      updateCropBoxOverlay();
+    });
+
+    const cropBox = document.getElementById('crop-box-overlay');
+    const cropStage = document.getElementById('crop-stage-wrap');
+    if (cropBox && cropStage) {
+      let draggingCrop = false;
+      let sx = 0, sy = 0, bx = 0, by = 0;
+      cropBox.addEventListener('pointerdown', (e) => {
+        draggingCrop = true;
+        cropBox.setPointerCapture(e.pointerId);
+        sx = e.clientX;
+        sy = e.clientY;
+        bx = state.imgCropData.cropX;
+        by = state.imgCropData.cropY;
+      });
+      cropBox.addEventListener('pointermove', (e) => {
+        if (!draggingCrop) return;
+        const rect = cropStage.getBoundingClientRect();
+        const ic = state.imgCropData;
+        ic.cropX = Math.min(1 - ic.cropW, Math.max(0, bx + (e.clientX - sx) / rect.width));
+        ic.cropY = Math.min(1 - ic.cropH, Math.max(0, by + (e.clientY - sy) / rect.height));
+        updateCropBoxOverlay();
+      });
+      const stopCrop = () => {
+        draggingCrop = false;
+      };
+      cropBox.addEventListener('pointerup', stopCrop);
+      cropBox.addEventListener('pointercancel', stopCrop);
+    }
+
+    document.getElementById('btn-run-crop')?.addEventListener('click', () => {
+      const ic = state.imgCropData;
+      runTask('Cropping & transforming photo locally...', (onProg) =>
+        window.ImageTools.cropAndTransformImage(ic.file, ic, onProg)
+      );
+    });
+
+    // 17. SHA-256 FILE CHECKER EVENTS
+    bindDropzone('dz-hash', async (files) => {
+      const file = files[0];
+      if (!file) return;
+      clearResult();
+      state.busy = true;
+      state.progressText = 'Computing SHA-256 / SHA-512 locally...';
+      renderWorkspace();
+      try {
+        const hashes = await window.UtilityTools.computeFileHashes(file);
+        state.hashData = { file, hashes, expected: '' };
+        recordPrivacyUsage(file.size);
+      } catch (err) {
+        state.error = err?.message || 'Unable to hash this file.';
+      }
+      state.busy = false;
+      state.progressText = '';
+      renderWorkspace();
+    });
+    document.getElementById('btn-hash-reset')?.addEventListener('click', () => {
+      state.hashData = { file: null, hashes: null, expected: '' };
+      clearResult();
+      renderWorkspace();
+    });
+    document.querySelectorAll('.btn-copy-hash').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const h = btn.getAttribute('data-hash');
+        await navigator.clipboard?.writeText(h);
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = 'Copy'), 1200);
+      })
+    );
+    document.getElementById('hash-expected-input')?.addEventListener('input', (e) => {
+      state.hashData.expected = e.target.value;
+      const slot = document.getElementById('hash-verify-slot');
+      if (!slot) return;
+      const expectedClean = e.target.value.trim().toLowerCase();
+      if (!expectedClean) {
+        slot.innerHTML = '';
+        return;
+      }
+      const matchedAlg = Object.entries(state.hashData.hashes || {}).find(([, v]) => v.toLowerCase() === expectedClean)?.[0];
+      slot.innerHTML = matchedAlg
+        ? `<div class="hash-verify-box match">✓ Verified Match! Matches ${escapeHtml(matchedAlg)} checksum.</div>`
+        : `<div class="hash-verify-box mismatch">✕ Mismatch: Does not match SHA-256, SHA-512, SHA-384, or SHA-1.</div>`;
+    });
+
+    // 18. TEXT DIFF, COUNTER & BASE64 EVENTS
+    document.querySelectorAll('.sig-tab[data-tt-mode]').forEach((tab) =>
+      tab.addEventListener('click', () => {
+        state.textToolData.mode = tab.getAttribute('data-tt-mode');
+        clearResult();
+        renderWorkspace();
+      })
+    );
+    document.getElementById('tt-diff-a')?.addEventListener('input', (e) => {
+      state.textToolData.diffA = e.target.value;
+    });
+    document.getElementById('tt-diff-b')?.addEventListener('input', (e) => {
+      state.textToolData.diffB = e.target.value;
+    });
+    document.getElementById('btn-tt-run-diff')?.addEventListener('click', () => {
+      const tt = state.textToolData;
+      tt.diffResult = window.UtilityTools.computeLineDiff(tt.diffA, tt.diffB);
+      renderWorkspace();
+    });
+    document.getElementById('tt-counter-input')?.addEventListener('input', (e) => {
+      state.textToolData.counterText = e.target.value;
+      const st = window.UtilityTools.computeTextStats(e.target.value);
+      const pills = document.getElementById('tt-stats-pills');
+      if (pills) {
+        pills.innerHTML = `
+          <span class="stat-pill">${st.words} Words</span>
+          <span class="stat-pill">${st.chars} Characters</span>
+          <span class="stat-pill">${st.charsNoSpaces} No-Space Chars</span>
+          <span class="stat-pill">${st.lines} Lines</span>
+          <span class="stat-pill">~${st.readingMins} min read</span>
+        `;
+      }
+    });
+    document.querySelectorAll('.btn-tt-case').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-case');
+        let txt = state.textToolData.counterText || '';
+        if (mode === 'upper') txt = txt.toUpperCase();
+        if (mode === 'lower') txt = txt.toLowerCase();
+        if (mode === 'title') txt = txt.replace(/\b\w/g, (c) => c.toUpperCase());
+        state.textToolData.counterText = txt;
+        renderWorkspace();
+      })
+    );
+    document.getElementById('btn-tt-copy-counter')?.addEventListener('click', async () => {
+      await navigator.clipboard?.writeText(state.textToolData.counterText || '');
+      const b = document.getElementById('btn-tt-copy-counter');
+      if (b) {
+        b.textContent = 'Copied!';
+        setTimeout(() => (b.textContent = 'Copy Text'), 1200);
+      }
+    });
+    document.getElementById('tt-b64-in')?.addEventListener('input', (e) => {
+      state.textToolData.b64Input = e.target.value;
+    });
+    document.getElementById('btn-tt-b64-enc')?.addEventListener('click', () => {
+      clearResult();
+      state.textToolData.b64Output = window.UtilityTools.encodeBase64Utf8(state.textToolData.b64Input);
+      renderWorkspace();
+    });
+    document.getElementById('btn-tt-b64-dec')?.addEventListener('click', () => {
+      clearResult();
+      try {
+        state.textToolData.b64Output = window.UtilityTools.decodeBase64Utf8(state.textToolData.b64Input);
+      } catch {
+        state.error = 'Invalid Base64 string.';
+      }
+      renderWorkspace();
+    });
+    document.getElementById('btn-tt-b64-copy')?.addEventListener('click', async () => {
+      if (!state.textToolData.b64Output) return;
+      await navigator.clipboard?.writeText(state.textToolData.b64Output);
+      const b = document.getElementById('btn-tt-b64-copy');
+      if (b) {
+        b.textContent = 'Copied!';
+        setTimeout(() => (b.textContent = 'Copy'), 1200);
+      }
+    });
   }
 
   /* ========================================================================
@@ -2852,9 +3486,33 @@
     document.getElementById('legal-modal').classList.add('hidden');
   }
 
+  function filterToolsGrid() {
+    const cat = state.activeCategory;
+    const q = (state.searchQuery || '').trim().toLowerCase();
+    let visibleCount = 0;
+
+    document.querySelectorAll('.tool-card[data-category]').forEach((card) => {
+      const matchesCat = cat === 'all' || card.getAttribute('data-category') === cat;
+      const text = card.innerText.toLowerCase();
+      const toolId = (card.getAttribute('data-tool') || '').toLowerCase();
+      const matchesSearch = !q || text.includes(q) || toolId.includes(q);
+      const visible = matchesCat && matchesSearch;
+      card.classList.toggle('hidden', !visible);
+      if (visible) visibleCount++;
+    });
+
+    const empty = document.getElementById('tools-empty-state');
+    if (empty) empty.classList.toggle('hidden', visibleCount > 0);
+  }
+
   function init() {
     applyTheme(state.theme);
     applyConfigBranding();
+    renderPrivacyCounter();
+
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
 
     document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
       applyTheme(state.theme === 'dark' ? 'light' : 'dark');
@@ -2872,6 +3530,11 @@
       });
     });
 
+    document.getElementById('tool-search-input')?.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      filterToolsGrid();
+    });
+
     document.querySelectorAll('.category-tab[data-category]').forEach((tab) => {
       tab.addEventListener('click', () => {
         const cat = tab.getAttribute('data-category');
@@ -2881,10 +3544,7 @@
           t.classList.toggle('active', active);
           t.setAttribute('aria-selected', String(active));
         });
-        document.querySelectorAll('.tool-card[data-category]').forEach((card) => {
-          const matches = cat === 'all' || card.getAttribute('data-category') === cat;
-          card.classList.toggle('hidden', !matches);
-        });
+        filterToolsGrid();
       });
     });
 
@@ -2902,6 +3562,8 @@
       const hash = window.location.hash.replace('#', '');
       if (TOOLS_META[hash]) {
         selectTool(hash, false);
+      } else if (window.INITIAL_TOOL && TOOLS_META[window.INITIAL_TOOL] && !hash) {
+        selectTool(window.INITIAL_TOOL, false);
       } else if (hash === '' || hash === 'home') {
         selectTool(null, false);
       }

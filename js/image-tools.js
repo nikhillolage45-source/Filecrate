@@ -389,10 +389,70 @@
     };
   }
 
+  /**
+   * 4. CROP, ROTATE & PASSPORT PHOTO RESIZER
+   */
+  async function cropAndTransformImage(file, opts = {}, onProgress) {
+    const img = await loadImageFromFile(file);
+    const rotateDeg = ((Number(opts.rotateDeg) || 0) % 360 + 360) % 360;
+    const flipH = Boolean(opts.flipH);
+
+    // Step 1: Apply rotation & horizontal flip to get oriented canvas
+    const swap = rotateDeg === 90 || rotateDeg === 270;
+    const orientedW = swap ? img.naturalHeight : img.naturalWidth;
+    const orientedH = swap ? img.naturalWidth : img.naturalHeight;
+
+    const oriented = document.createElement('canvas');
+    oriented.width = orientedW;
+    oriented.height = orientedH;
+    const octx = oriented.getContext('2d');
+    octx.translate(orientedW / 2, orientedH / 2);
+    octx.rotate((rotateDeg * Math.PI) / 180);
+    if (flipH) octx.scale(-1, 1);
+    octx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+
+    // Step 2: Crop region using normalized fractions (0..1)
+    const cx = Math.min(0.95, Math.max(0, Number(opts.cropX ?? 0)));
+    const cy = Math.min(0.95, Math.max(0, Number(opts.cropY ?? 0)));
+    const cw = Math.min(1 - cx, Math.max(0.05, Number(opts.cropW ?? 1)));
+    const ch = Math.min(1 - cy, Math.max(0.05, Number(opts.cropH ?? 1)));
+
+    const sx = Math.round(cx * orientedW);
+    const sy = Math.round(cy * orientedH);
+    const sw = Math.max(1, Math.round(cw * orientedW));
+    const sh = Math.max(1, Math.round(ch * orientedH));
+
+    const outW = Number(opts.outWidth) > 0 ? Math.round(Number(opts.outWidth)) : sw;
+    const outH = Number(opts.outHeight) > 0 ? Math.round(Number(opts.outHeight)) : sh;
+
+    const mime = ['image/png', 'image/jpeg', 'image/webp'].includes(opts.format) ? opts.format : 'image/jpeg';
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = outH;
+    const ctx = out.getContext('2d');
+    if (mime === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, outW, outH);
+    }
+    ctx.drawImage(oriented, sx, sy, sw, sh, 0, 0, outW, outH);
+
+    if (onProgress) onProgress(1, 1);
+    const blob = await canvasToBlob(out, mime, mime === 'image/png' ? undefined : 0.92);
+    return {
+      blob,
+      filename: `${stripExt(file.name)}-cropped.${extForMime(mime)}`,
+      size: blob.size,
+      width: outW,
+      height: outH
+    };
+  }
+
   global.ImageTools = {
+    loadImageFromFile,
     compressImageToTargetKb,
     convertAndResizeImages,
     inspectImageExif,
-    stripImageExif
+    stripImageExif,
+    cropAndTransformImage
   };
 })(window);

@@ -8,7 +8,8 @@
   <meta name="theme-color" content="#f8fafc" />
   <link rel="canonical" href="https://nikhillolage45-source.github.io/Filecrate/" />
 
-  <!-- Icons & Social Preview -->
+  <!-- Icons, PWA & Social Preview -->
+  <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <meta property="og:type" content="website" />
@@ -94,11 +95,16 @@
               <h2>Choose a tool</h2>
               <p>Everything executes locally using WebAssembly &amp; JavaScript.</p>
             </div>
-            <div class="category-tabs" role="tablist" aria-label="Filter tools by category">
-              <button type="button" class="category-tab active" data-category="all" role="tab" aria-selected="true">All Tools (15)</button>
-              <button type="button" class="category-tab" data-category="pdf" role="tab" aria-selected="false">PDF Tools (9)</button>
-              <button type="button" class="category-tab" data-category="image" role="tab" aria-selected="false">Image Tools (3)</button>
-              <button type="button" class="category-tab" data-category="utility" role="tab" aria-selected="false">Utilities (3)</button>
+            <div class="tools-controls-bar">
+              <div class="tool-search-wrap">
+                <input type="search" id="tool-search-input" class="input tool-search-input" placeholder="Search 18 tools (e.g. sign, kb, sha)..." aria-label="Search tools" />
+              </div>
+              <div class="category-tabs" role="tablist" aria-label="Filter tools by category">
+                <button type="button" class="category-tab active" data-category="all" role="tab" aria-selected="true">All Tools (18)</button>
+                <button type="button" class="category-tab" data-category="pdf" role="tab" aria-selected="false">PDF (9)</button>
+                <button type="button" class="category-tab" data-category="image" role="tab" aria-selected="false">Images (4)</button>
+                <button type="button" class="category-tab" data-category="utility" role="tab" aria-selected="false">Utilities (5)</button>
+              </div>
             </div>
           </div>
 
@@ -267,7 +273,41 @@
               </div>
               <span class="tool-arrow" aria-hidden="true">→</span>
             </button>
+
+            <button type="button" class="tool-card" data-tool="img-crop" data-category="image">
+              <div class="tool-icon icon-purple" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+              </div>
+              <div class="tool-card-body">
+                <h3>Passport &amp; Photo Cropper</h3>
+                <p>Crop to 1:1, Passport, or 16:9 ratios, rotate, and flip photos.</p>
+              </div>
+              <span class="tool-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="tool-card" data-tool="hash-checker" data-category="utility">
+              <div class="tool-icon icon-slate" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+              <div class="tool-card-body">
+                <h3>SHA-256 File Checker</h3>
+                <p>Compute SHA-256/512 checksums and verify file integrity.</p>
+              </div>
+              <span class="tool-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button type="button" class="tool-card" data-tool="text-tools" data-category="utility">
+              <div class="tool-icon icon-cyan" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </div>
+              <div class="tool-card-body">
+                <h3>Text Diff, Counter &amp; Base64</h3>
+                <p>Compare text lines, count words/cases, or encode Base64.</p>
+              </div>
+              <span class="tool-arrow" aria-hidden="true">→</span>
+            </button>
           </div>
+          <p id="tools-empty-state" class="file-sub hidden" style="text-align:center; padding:24px 0;">No matching tools found. Try clearing your search.</p>
         </div>
       </section>
 
@@ -281,6 +321,9 @@
               <p>
                 Most free PDF websites upload your tax forms, contracts, and IDs to remote servers.
                 <strong id="privacy-brand-inline">FileCrate</strong> runs entirely inside your browser tab. Disconnect your Wi-Fi or open DevTools → Network while processing a file—you will see <strong>0 bytes uploaded</strong>.
+              </p>
+              <p class="local-counter-line" id="privacy-counter-banner">
+                Your session stats: <strong>0 files</strong> processed privately on this device.
               </p>
             </div>
             <div class="trust-stats">

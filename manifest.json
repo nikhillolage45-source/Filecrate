@@ -1,0 +1,22 @@
+{
+  "name": "FileCrate — Offline File & PDF Toolkit",
+  "short_name": "FileCrate",
+  "description": "100% browser-based PDF, image, and file utilities with zero server uploads.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/logo-icon.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    }
+  ]
+}
