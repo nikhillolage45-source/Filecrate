@@ -447,12 +447,175 @@
     };
   }
 
+  /**
+   * 5. CLEAR TEXT & DOCUMENT IMAGE ENHANCER (Unsharp Mask + Contrast + Adaptive Scan)
+   */
+  function applyUnsharpMask(imgData, w, h, amount) {
+    if (amount <= 0) return;
+    const src = imgData.data;
+    const len = w * h * 4;
+    const blurH = new Float32Array(len);
+    const blurred = new Float32Array(len);
+
+    // Separable 3-tap Gaussian [1, 2, 1] / 4
+    for (let y = 0; y < h; y++) {
+      const row = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        const xm = Math.max(0, x - 1) * 4;
+        const x0 = x * 4;
+        const xp = Math.min(w - 1, x + 1) * 4;
+        for (let c = 0; c < 3; c++) {
+          blurH[row + x0 + c] = (src[row + xm + c] + 2 * src[row + x0 + c] + src[row + xp + c]) * 0.25;
+        }
+      }
+    }
+
+    for (let y = 0; y < h; y++) {
+      const ym = Math.max(0, y - 1) * w * 4;
+      const y0 = y * w * 4;
+      const yp = Math.min(h - 1, y + 1) * w * 4;
+      for (let x = 0; x < w; x++) {
+        const xo = x * 4;
+        for (let c = 0; c < 3; c++) {
+          blurred[y0 + xo + c] = (blurH[ym + xo + c] + 2 * blurH[y0 + xo + c] + blurH[yp + xo + c]) * 0.25;
+        }
+      }
+    }
+
+    for (let i = 0; i < len; i += 4) {
+      for (let c = 0; c < 3; c++) {
+        const orig = src[i + c];
+        const sharp = orig + amount * (orig - blurred[i + c]);
+        src[i + c] = sharp < 0 ? 0 : sharp > 255 ? 255 : Math.round(sharp);
+      }
+    }
+  }
+
+  function applyContrastStretch(imgData, contrastStrength) {
+    if (contrastStrength <= 0) return;
+    const d = imgData.data;
+    const factor = 1 + contrastStrength * 0.8;
+    for (let i = 0; i < d.length; i += 4) {
+      for (let c = 0; c < 3; c++) {
+        const v = (d[i + c] - 128) * factor + 128;
+        d[i + c] = v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+      }
+    }
+  }
+
+  function applyAdaptiveTextScan(imgData, w, h, bias = 10) {
+    const d = imgData.data;
+    const n = w * h;
+    const gray = new Uint8Array(n);
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
+      gray[i] = Math.round(0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]);
+    }
+
+    // Integral image (summed-area table) for O(W*H) local background estimation
+    const stride = w + 1;
+    const sat = new Float64Array((w + 1) * (h + 1));
+    for (let y = 1; y <= h; y++) {
+      let rowSum = 0;
+      const gRow = (y - 1) * w;
+      const sRow = y * stride;
+      const sPrev = (y - 1) * stride;
+      for (let x = 1; x <= w; x++) {
+        rowSum += gray[gRow + x - 1];
+        sat[sRow + x] = sat[sPrev + x] + rowSum;
+      }
+    }
+
+    const r = Math.max(10, Math.min(36, Math.round(Math.min(w, h) / 38)));
+    for (let y = 0; y < h; y++) {
+      const y1 = Math.max(0, y - r);
+      const y2 = Math.min(h - 1, y + r);
+      for (let x = 0; x < w; x++) {
+        const x1 = Math.max(0, x - r);
+        const x2 = Math.min(w - 1, x + r);
+        const count = (y2 - y1 + 1) * (x2 - x1 + 1);
+        const boxSum =
+          sat[(y2 + 1) * stride + (x2 + 1)] -
+          sat[y1 * stride + (x2 + 1)] -
+          sat[(y2 + 1) * stride + x1] +
+          sat[y1 * stride + x1];
+        const mean = boxSum / count;
+        const g = gray[y * w + x];
+        // Smooth ramp from dark ink to pure white paper (no grey background halos)
+        const lower = mean - bias * 1.45;
+        const upper = mean - bias * 0.3;
+        const t = (g - lower) / Math.max(4, upper - lower);
+        const out = t <= 0 ? 0 : t >= 1 ? 255 : Math.round(t * 255);
+        const p = (y * w + x) * 4;
+        d[p] = out;
+        d[p + 1] = out;
+        d[p + 2] = out;
+      }
+    }
+  }
+
+  function renderEnhancedToCanvas(img, opts = {}) {
+    const upscale = Boolean(opts.upscale2x);
+    let targetW = upscale ? img.naturalWidth * 2 : img.naturalWidth;
+    let targetH = upscale ? img.naturalHeight * 2 : img.naturalHeight;
+    const maxDim = Number(opts.maxPreviewDim) || 2800;
+    if (Math.max(targetW, targetH) > maxDim) {
+      const ratio = maxDim / Math.max(targetW, targetH);
+      targetW = Math.max(1, Math.round(targetW * ratio));
+      targetH = Math.max(1, Math.round(targetH * ratio));
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const imgData = ctx.getImageData(0, 0, targetW, targetH);
+    const sharpenAmt = Number(opts.sharpen ?? 1.4);
+    const contrastAmt = Number(opts.contrast ?? 0.35);
+
+    if (sharpenAmt > 0) {
+      applyUnsharpMask(imgData, targetW, targetH, sharpenAmt);
+      if (sharpenAmt > 1.2) {
+        applyUnsharpMask(imgData, targetW, targetH, (sharpenAmt - 1.0) * 0.6);
+      }
+    }
+    if (opts.scanMode === 'bw') {
+      applyAdaptiveTextScan(imgData, targetW, targetH, Number(opts.thresholdBias ?? 10));
+    } else if (contrastAmt > 0) {
+      applyContrastStretch(imgData, contrastAmt);
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+    return canvas;
+  }
+
+  async function enhanceTextImage(file, opts = {}, onProgress) {
+    const img = await loadImageFromFile(file);
+    if (onProgress) onProgress(1, 2);
+    const canvas = renderEnhancedToCanvas(img, { ...opts, maxPreviewDim: 3000 });
+    const mime = opts.format === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+    const blob = await canvasToBlob(canvas, mime, mime === 'image/jpeg' ? 0.94 : undefined);
+    if (onProgress) onProgress(2, 2);
+    return {
+      blob,
+      filename: `${stripExt(file.name)}-clear.${extForMime(mime)}`,
+      size: blob.size,
+      width: canvas.width,
+      height: canvas.height
+    };
+  }
+
   global.ImageTools = {
     loadImageFromFile,
     compressImageToTargetKb,
     convertAndResizeImages,
     inspectImageExif,
     stripImageExif,
-    cropAndTransformImage
+    cropAndTransformImage,
+    renderEnhancedToCanvas,
+    enhanceTextImage
   };
 })(window);

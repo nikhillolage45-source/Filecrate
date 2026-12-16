@@ -137,6 +137,13 @@
       subtitle: 'Compare text differences, count words/cases, or encode Base64.',
       accept: '.txt,.md,.json,.csv,.log',
       multiple: false
+    },
+    'img-enhance': {
+      id: 'img-enhance',
+      title: 'Clear Text & Document Enhancer',
+      subtitle: 'Sharpen soft/blurry text photos, remove shadows, and clean scans locally.',
+      accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp',
+      multiple: false
     }
   };
 
@@ -254,6 +261,17 @@
       inputText: 'name,role,city\nAlice,Designer,Mumbai\nBob,Developer,Pune',
       outputText: '',
       mdTitle: 'notes-document'
+    },
+    imgEnhanceData: {
+      file: null,
+      imgEl: null,
+      scanMode: 'bw',
+      sharpen: 1.5,
+      contrast: 0.4,
+      thresholdBias: 10,
+      upscale2x: true,
+      format: 'image/png',
+      showOriginal: false
     }
   };
 
@@ -554,6 +572,7 @@
     if (state.activeTool === 'img-crop') bodyHtml = renderImgCropBody();
     if (state.activeTool === 'hash-checker') bodyHtml = renderHashCheckerBody();
     if (state.activeTool === 'text-tools') bodyHtml = renderTextToolsBody();
+    if (state.activeTool === 'img-enhance') bodyHtml = renderImgEnhanceBody();
 
     const statusHtml = state.error
       ? `<div class="status-box error">${escapeHtml(state.error)}</div>`
@@ -2181,6 +2200,114 @@
   }
 
   /* ========================================================================
+     19. CLEAR TEXT & DOCUMENT IMAGE ENHANCER UI
+     ======================================================================== */
+  function renderImgEnhanceBody() {
+    const ie = state.imgEnhanceData;
+    if (!ie.file) {
+      return renderDropzoneHtml({
+        id: 'dz-img-enhance',
+        title: 'Drop a blurry or low-contrast text photo',
+        subtitle: 'Works best on documents, notes, receipts, and screenshots. 100% local.',
+        accept: TOOLS_META['img-enhance'].accept,
+        multiple: false,
+        buttonText: 'Choose Image'
+      });
+    }
+
+    return `
+      <div class="thumb-toolbar">
+        <div>
+          <strong>${escapeHtml(ie.file.name)}</strong>
+          <span class="file-sub"> • ${escapeHtml(window.PdfTools.formatBytes(ie.file.size))}</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="mini-btn" id="btn-ie-toggle-orig">${ie.showOriginal ? 'Show Enhanced' : 'Compare Original'}</button>
+          <button type="button" class="mini-btn" id="btn-ie-reset">Change Image</button>
+        </div>
+      </div>
+
+      <div class="tool-layout">
+        <div class="preview-stage">
+          <div class="preview-page-wrap">
+            <canvas id="ie-preview-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="controls-panel">
+          <h4>Clarity &amp; Scan Settings</h4>
+          <div class="sig-tabs" style="grid-template-columns: 1fr 1fr;">
+            <button type="button" class="sig-tab ${ie.scanMode === 'bw' ? 'active' : ''}" data-ie-mode="bw">Crisp B&amp;W Scan</button>
+            <button type="button" class="sig-tab ${ie.scanMode === 'color' ? 'active' : ''}" data-ie-mode="color">Sharpen Color</button>
+          </div>
+
+          <div class="field-group">
+            <label for="ie-sharpen">Text Sharpening</label>
+            <div class="range-row">
+              <input type="range" id="ie-sharpen" min="0" max="2.5" step="0.1" value="${ie.sharpen}" />
+              <span class="range-val" id="ie-sharpen-val">${ie.sharpen}x</span>
+            </div>
+          </div>
+
+          ${
+            ie.scanMode === 'bw'
+              ? `<div class="field-group">
+                  <label for="ie-bias">Ink Sensitivity (Shadow Cleanup)</label>
+                  <div class="range-row">
+                    <input type="range" id="ie-bias" min="4" max="22" step="1" value="${ie.thresholdBias}" />
+                    <span class="range-val" id="ie-bias-val">${ie.thresholdBias}</span>
+                  </div>
+                </div>`
+              : `<div class="field-group">
+                  <label for="ie-contrast">Contrast Boost</label>
+                  <div class="range-row">
+                    <input type="range" id="ie-contrast" min="0" max="1" step="0.05" value="${ie.contrast}" />
+                    <span class="range-val" id="ie-contrast-val">${Math.round(ie.contrast * 100)}%</span>
+                  </div>
+                </div>`
+          }
+
+          <div class="field-group" style="display:flex; align-items:center; gap:8px;">
+            <input type="checkbox" id="ie-upscale" ${ie.upscale2x ? 'checked' : ''} />
+            <label for="ie-upscale" style="margin:0;">2x Resolution Upscale (Sharper print/zoom)</label>
+          </div>
+
+          <div class="field-group">
+            <label for="ie-format">Output Format</label>
+            <select id="ie-format" class="select">
+              <option value="image/png" ${ie.format === 'image/png' ? 'selected' : ''}>PNG (Sharpest text edges)</option>
+              <option value="image/jpeg" ${ie.format === 'image/jpeg' ? 'selected' : ''}>JPG (Smaller file size)</option>
+            </select>
+          </div>
+
+          <p class="file-sub" style="margin-bottom:12px;">Note: Enhances soft/shadowed text photos locally; severely out-of-focus blur cannot be recovered offline.</p>
+
+          <button type="button" class="btn btn-primary" style="width:100%;" id="btn-run-ie" ${state.busy ? 'disabled' : ''}>
+            Save Clear Image
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function paintEnhancePreview() {
+    const ie = state.imgEnhanceData;
+    const canvas = document.getElementById('ie-preview-canvas');
+    if (!canvas || !ie.imgEl) return;
+    if (ie.showOriginal) {
+      const scale = Math.min(1, 520 / ie.imgEl.naturalWidth);
+      canvas.width = Math.max(1, Math.round(ie.imgEl.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(ie.imgEl.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(ie.imgEl, 0, 0, canvas.width, canvas.height);
+      return;
+    }
+    const rendered = window.ImageTools.renderEnhancedToCanvas(ie.imgEl, { ...ie, maxPreviewDim: 680 });
+    canvas.width = rendered.width;
+    canvas.height = rendered.height;
+    canvas.getContext('2d').drawImage(rendered, 0, 0);
+  }
+
+  /* ========================================================================
      EVENT WIRING FOR ACTIVE TOOL WORKSPACE
      ======================================================================== */
   async function runTask(progressInit, workerFn) {
@@ -3453,6 +3580,78 @@
         b.textContent = 'Copied!';
         setTimeout(() => (b.textContent = 'Copy'), 1200);
       }
+    });
+
+    // 19. CLEAR TEXT & DOCUMENT IMAGE ENHANCER EVENTS
+    bindDropzone('dz-img-enhance', async (files) => {
+      const file = files[0];
+      if (!file) return;
+      clearResult();
+      try {
+        const imgEl = await window.ImageTools.loadImageFromFile(file);
+        state.imgEnhanceData.file = file;
+        state.imgEnhanceData.imgEl = imgEl;
+        state.imgEnhanceData.showOriginal = false;
+      } catch (err) {
+        state.error = err?.message || 'Unable to load image.';
+      }
+      renderWorkspace();
+    });
+
+    if (state.activeTool === 'img-enhance' && state.imgEnhanceData.imgEl) {
+      paintEnhancePreview();
+    }
+
+    document.getElementById('btn-ie-reset')?.addEventListener('click', () => {
+      state.imgEnhanceData.file = null;
+      state.imgEnhanceData.imgEl = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-ie-toggle-orig')?.addEventListener('click', () => {
+      state.imgEnhanceData.showOriginal = !state.imgEnhanceData.showOriginal;
+      const btn = document.getElementById('btn-ie-toggle-orig');
+      if (btn) btn.textContent = state.imgEnhanceData.showOriginal ? 'Show Enhanced' : 'Compare Original';
+      paintEnhancePreview();
+    });
+    document.querySelectorAll('.sig-tab[data-ie-mode]').forEach((tab) =>
+      tab.addEventListener('click', () => {
+        state.imgEnhanceData.scanMode = tab.getAttribute('data-ie-mode');
+        state.imgEnhanceData.showOriginal = false;
+        renderWorkspace();
+      })
+    );
+    document.getElementById('ie-sharpen')?.addEventListener('input', (e) => {
+      state.imgEnhanceData.sharpen = Number(e.target.value);
+      state.imgEnhanceData.showOriginal = false;
+      document.getElementById('ie-sharpen-val').textContent = `${state.imgEnhanceData.sharpen}x`;
+      paintEnhancePreview();
+    });
+    document.getElementById('ie-bias')?.addEventListener('input', (e) => {
+      state.imgEnhanceData.thresholdBias = Number(e.target.value);
+      state.imgEnhanceData.showOriginal = false;
+      document.getElementById('ie-bias-val').textContent = `${state.imgEnhanceData.thresholdBias}`;
+      paintEnhancePreview();
+    });
+    document.getElementById('ie-contrast')?.addEventListener('input', (e) => {
+      state.imgEnhanceData.contrast = Number(e.target.value);
+      state.imgEnhanceData.showOriginal = false;
+      document.getElementById('ie-contrast-val').textContent = `${Math.round(state.imgEnhanceData.contrast * 100)}%`;
+      paintEnhancePreview();
+    });
+    document.getElementById('ie-upscale')?.addEventListener('change', (e) => {
+      state.imgEnhanceData.upscale2x = e.target.checked;
+      state.imgEnhanceData.showOriginal = false;
+      paintEnhancePreview();
+    });
+    document.getElementById('ie-format')?.addEventListener('change', (e) => {
+      state.imgEnhanceData.format = e.target.value;
+    });
+    document.getElementById('btn-run-ie')?.addEventListener('click', () => {
+      const ie = state.imgEnhanceData;
+      runTask('Enhancing text clarity locally...', (onProg) =>
+        window.ImageTools.enhanceTextImage(ie.file, ie, onProg)
+      );
     });
   }
 
