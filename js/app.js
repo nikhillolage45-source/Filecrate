@@ -4003,6 +4003,11 @@
       if (visible) visibleCount++;
     });
 
+    document.querySelectorAll('.convert-subgroup').forEach((grp) => {
+      const visibleInGroup = grp.querySelectorAll('.tool-card:not(.hidden)').length;
+      grp.classList.toggle('hidden', visibleInGroup === 0);
+    });
+
     document.querySelectorAll('.tool-subsection').forEach((sec) => {
       const visibleInSection = sec.querySelectorAll('.tool-card:not(.hidden)').length;
       sec.classList.toggle('hidden', visibleInSection === 0);

@@ -437,6 +437,34 @@ button {
   border-radius: 999px;
 }
 
+.convert-subgroup {
+  margin-bottom: 18px;
+}
+
+.convert-subgroup:last-child {
+  margin-bottom: 0;
+}
+
+.subgroup-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary);
+}
+
+.subgroup-label small {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-subtle);
+}
+
 .tool-card {
   display: flex;
   align-items: flex-start;
