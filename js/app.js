@@ -944,30 +944,24 @@
       return renderDropzoneHtml({
         id: 'dz-img-pdf',
         title: 'Drop PNG, JPG, or WebP images here',
-        subtitle: 'Each image becomes one clean PDF page.',
+        subtitle: 'Drag & drop thumbnails to reorder pages. Each image becomes one PDF page.',
         accept: TOOLS_META['img-to-pdf'].accept,
         multiple: true,
         buttonText: 'Choose Images'
       });
     }
 
-    const listHtml = state.imgFiles
+    const cardsHtml = state.imgFiles
       .map(
-        (f, idx) => `
-        <div class="file-row">
-          <div class="file-meta">
-            <span class="file-index">${idx + 1}</span>
-            <div style="min-width:0;">
-              <div class="file-name">${escapeHtml(f.name)}</div>
-              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
-            </div>
+        (item, idx) => `
+        <div class="thumb-card img-order-card" draggable="true" data-idx="${idx}" title="Drag to reorder">
+          <div class="thumb-img-wrap">
+            <img src="${item.previewUrl}" alt="${escapeHtml(item.file.name)}" draggable="false" />
           </div>
-          <div class="file-actions">
-            <button type="button" class="mini-btn btn-img-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
-            <button type="button" class="mini-btn btn-img-down" data-idx="${idx}" ${
-          idx === state.imgFiles.length - 1 ? 'disabled' : ''
-        }>↓</button>
-            <button type="button" class="mini-btn danger btn-img-rm" data-idx="${idx}">✕</button>
+          <div class="img-card-name" title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</div>
+          <div class="thumb-footer">
+            <span>Page ${idx + 1}</span>
+            <button type="button" class="mini-btn danger btn-img-rm" data-idx="${idx}" title="Remove image">✕</button>
           </div>
         </div>`
       )
@@ -977,14 +971,20 @@
       ${renderDropzoneHtml({
         id: 'dz-img-pdf-add',
         title: `${state.imgFiles.length} image${state.imgFiles.length === 1 ? '' : 's'} ready`,
-        subtitle: 'Reorder pages or add more images.',
+        subtitle: 'Drag and drop any image card to reorder pages.',
         accept: TOOLS_META['img-to-pdf'].accept,
         multiple: true,
         compact: true,
         buttonText: '+ Add Images'
       })}
       <div class="tool-layout">
-        <div class="file-list" style="margin-bottom:0;">${listHtml}</div>
+        <div>
+          <div class="thumb-grid">${cardsHtml}</div>
+          <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center;">
+            <span class="file-sub">Tip: Drag any thumbnail onto another to swap page order.</span>
+            <button type="button" class="mini-btn" id="btn-img-clear">Clear All</button>
+          </div>
+        </div>
         <div class="controls-panel">
           <h4>PDF Page Layout</h4>
           <div class="field-group">
@@ -2671,39 +2671,67 @@
         return;
       }
       clearResult();
-      state.imgFiles.push(...valid);
+      valid.forEach((file) => {
+        state.imgFiles.push({ file, previewUrl: URL.createObjectURL(file) });
+      });
       renderWorkspace();
     };
     bindDropzone('dz-img-pdf', handleImages);
     bindDropzone('dz-img-pdf-add', handleImages);
 
-    document.querySelectorAll('.btn-img-up').forEach((b) =>
-      b.addEventListener('click', () => {
-        const i = Number(b.getAttribute('data-idx'));
-        if (i > 0) {
-          [state.imgFiles[i - 1], state.imgFiles[i]] = [state.imgFiles[i], state.imgFiles[i - 1]];
+    let dragImgIdx = null;
+    document.querySelectorAll('.img-order-card[draggable="true"]').forEach((card) => {
+      card.addEventListener('dragstart', (e) => {
+        dragImgIdx = Number(card.getAttribute('data-idx'));
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(dragImgIdx));
+      });
+      card.addEventListener('dragend', () => {
+        card.classList.remove('dragging');
+        document.querySelectorAll('.img-order-card').forEach((c) => c.classList.remove('drag-target'));
+      });
+      card.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (dragImgIdx !== null && Number(card.getAttribute('data-idx')) !== dragImgIdx) {
+          card.classList.add('drag-target');
+        }
+      });
+      card.addEventListener('dragleave', () => {
+        card.classList.remove('drag-target');
+      });
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        card.classList.remove('drag-target');
+        const targetIdx = Number(card.getAttribute('data-idx'));
+        if (dragImgIdx !== null && dragImgIdx !== targetIdx) {
+          const [moved] = state.imgFiles.splice(dragImgIdx, 1);
+          state.imgFiles.splice(targetIdx, 0, moved);
+          dragImgIdx = null;
           clearResult();
           renderWorkspace();
         }
-      })
-    );
-    document.querySelectorAll('.btn-img-down').forEach((b) =>
-      b.addEventListener('click', () => {
-        const i = Number(b.getAttribute('data-idx'));
-        if (i < state.imgFiles.length - 1) {
-          [state.imgFiles[i], state.imgFiles[i + 1]] = [state.imgFiles[i + 1], state.imgFiles[i]];
-          clearResult();
-          renderWorkspace();
-        }
-      })
-    );
+      });
+    });
+
     document.querySelectorAll('.btn-img-rm').forEach((b) =>
-      b.addEventListener('click', () => {
-        state.imgFiles.splice(Number(b.getAttribute('data-idx')), 1);
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(b.getAttribute('data-idx'));
+        const removed = state.imgFiles.splice(idx, 1)[0];
+        if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
         clearResult();
         renderWorkspace();
       })
     );
+    document.getElementById('btn-img-clear')?.addEventListener('click', () => {
+      state.imgFiles.forEach((item) => {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      });
+      state.imgFiles = [];
+      clearResult();
+      renderWorkspace();
+    });
     document.getElementById('img-page-size')?.addEventListener('change', (e) => {
       state.imgOptions.pageSize = e.target.value;
     });
@@ -2712,7 +2740,11 @@
     });
     document.getElementById('btn-run-img-pdf')?.addEventListener('click', () => {
       runTask('Converting images to PDF locally...', (onProg) =>
-        window.PdfTools.imagesToPdf(state.imgFiles, state.imgOptions, onProg)
+        window.PdfTools.imagesToPdf(
+          state.imgFiles.map((item) => item.file),
+          state.imgOptions,
+          onProg
+        )
       );
     });
 

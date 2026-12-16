@@ -1,4 +1,4 @@
-const CACHE_NAME = 'filecrate-v3-cache-1';
+const CACHE_NAME = 'filecrate-v4-network-first';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -35,6 +35,26 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const reqUrl = new URL(event.request.url);
+  const isSameOrigin = reqUrl.origin === self.location.origin;
+
+  // Network-first for FileCrate HTML/CSS/JS so updates appear right away, with offline fallback
+  if (isSameOrigin) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Cache-first for pinned external CDN scripts
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
@@ -44,7 +64,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
         return res;
-      }).catch(() => caches.match('./index.html'));
+      });
     })
   );
 });

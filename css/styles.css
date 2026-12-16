@@ -801,9 +801,27 @@ button {
   cursor: grab;
 }
 
+.thumb-card[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+.thumb-card.dragging {
+  opacity: 0.45;
+  transform: scale(0.97);
+}
+
 .thumb-card.drag-target {
   border-color: var(--emerald);
   box-shadow: 0 0 0 2px var(--emerald-soft);
+}
+
+.img-card-name {
+  font-size: 0.74rem;
+  color: var(--text-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 6px;
 }
 
 .thumb-img-wrap {
