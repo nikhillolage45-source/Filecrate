@@ -97,12 +97,12 @@
             </div>
             <div class="tools-controls-bar">
               <div class="tool-search-wrap">
-                <input type="search" id="tool-search-input" class="input tool-search-input" placeholder="Search 23 tools (e.g. word, csv, sign)..." aria-label="Search tools" />
+                <input type="search" id="tool-search-input" class="input tool-search-input" placeholder="Search 28 tools (e.g. pptx, excel, pdf/a)..." aria-label="Search tools" />
               </div>
               <div class="category-tabs" role="tablist" aria-label="Filter tools by category">
-                <button type="button" class="category-tab active" data-category="all" role="tab" aria-selected="true">All Tools (23)</button>
-                <button type="button" class="category-tab" data-category="from-pdf" role="tab" aria-selected="false">From PDF (4)</button>
-                <button type="button" class="category-tab" data-category="to-pdf" role="tab" aria-selected="false">To PDF (2)</button>
+                <button type="button" class="category-tab active" data-category="all" role="tab" aria-selected="true">All Tools (28)</button>
+                <button type="button" class="category-tab" data-category="to-pdf" role="tab" aria-selected="false">To PDF (5)</button>
+                <button type="button" class="category-tab" data-category="from-pdf" role="tab" aria-selected="false">From PDF (6)</button>
                 <button type="button" class="category-tab" data-category="pdf-edit" role="tab" aria-selected="false">Edit PDF (7)</button>
                 <button type="button" class="category-tab" data-category="image" role="tab" aria-selected="false">Images (5)</button>
                 <button type="button" class="category-tab" data-category="utility" role="tab" aria-selected="false">Utilities (5)</button>
@@ -115,22 +115,107 @@
             <div class="tool-subsection" data-subsection="convert">
               <div class="subsection-head">
                 <h3>Convert PDF &amp; Documents</h3>
-                <span class="subsection-count">6 tools</span>
+                <span class="subsection-count">11 tools</span>
+              </div>
+
+              <div class="convert-subgroup" data-subgroup="to-pdf">
+                <div class="subgroup-label">
+                  <span>Convert to PDF</span>
+                  <small>5 tools</small>
+                </div>
+                <div class="tools-grid">
+                  <button type="button" class="tool-card" data-tool="img-to-pdf" data-category="to-pdf">
+                    <div class="tool-icon icon-rose" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    </div>
+                    <div class="tool-card-body">
+                      <h3>JPG / Images → PDF</h3>
+                      <p>Drag &amp; drop JPG, PNG, or WebP images into a clean PDF.</p>
+                    </div>
+                    <span class="tool-arrow" aria-hidden="true">→</span>
+                  </button>
+
+                  <button type="button" class="tool-card" data-tool="word-to-pdf" data-category="to-pdf">
+                    <div class="tool-icon icon-blue" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg>
+                    </div>
+                    <div class="tool-card-body">
+                      <h3>WORD (.docx) → PDF</h3>
+                      <p>Turn Word .docx documents into clean, shareable PDFs.</p>
+                    </div>
+                    <span class="tool-arrow" aria-hidden="true">→</span>
+                  </button>
+
+                  <button type="button" class="tool-card" data-tool="pptx-to-pdf" data-category="to-pdf">
+                    <div class="tool-icon icon-amber" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    </div>
+                    <div class="tool-card-body">
+                      <h3>POWERPOINT → PDF</h3>
+                      <p>Convert PowerPoint (.pptx) slides into widescreen PDF slides.</p>
+                    </div>
+                    <span class="tool-arrow" aria-hidden="true">→</span>
+                  </button>
+
+                  <button type="button" class="tool-card" data-tool="excel-to-pdf" data-category="to-pdf">
+                    <div class="tool-icon icon-emerald" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                    </div>
+                    <div class="tool-card-body">
+                      <h3>EXCEL / CSV → PDF</h3>
+                      <p>Render .xlsx or .csv spreadsheets as formatted PDF tables.</p>
+                    </div>
+                    <span class="tool-arrow" aria-hidden="true">→</span>
+                  </button>
+
+                  <button type="button" class="tool-card" data-tool="html-to-pdf" data-category="to-pdf">
+                    <div class="tool-icon icon-purple" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                    </div>
+                    <div class="tool-card-body">
+                      <h3>HTML → PDF</h3>
+                      <p>Convert .html files or pasted HTML code into a clean PDF.</p>
+                    </div>
+                    <span class="tool-arrow" aria-hidden="true">→</span>
+                  </button>
+                </div>
               </div>
 
               <div class="convert-subgroup" data-subgroup="from-pdf">
                 <div class="subgroup-label">
                   <span>Convert from PDF</span>
-                  <small>4 tools</small>
+                  <small>6 tools</small>
                 </div>
                 <div class="tools-grid">
+                  <button type="button" class="tool-card" data-tool="pdf-to-img" data-category="from-pdf">
+                    <div class="tool-icon icon-cyan" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    </div>
+                    <div class="tool-card-body">
+                      <h3>PDF → JPG / PNG</h3>
+                      <p>Export PDF pages as crisp JPG or PNG images (or ZIP).</p>
+                    </div>
+                    <span class="tool-arrow" aria-hidden="true">→</span>
+                  </button>
+
                   <button type="button" class="tool-card" data-tool="pdf-to-word" data-category="from-pdf">
                     <div class="tool-icon icon-blue" aria-hidden="true">
                       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h6"/></svg>
                     </div>
                     <div class="tool-card-body">
-                      <h3>PDF → Word (.docx)</h3>
+                      <h3>PDF → WORD (.docx)</h3>
                       <p>Convert text-based PDFs into editable Word documents locally.</p>
+                    </div>
+                    <span class="tool-arrow" aria-hidden="true">→</span>
+                  </button>
+
+                  <button type="button" class="tool-card" data-tool="pdf-to-pptx" data-category="from-pdf">
+                    <div class="tool-icon icon-amber" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    </div>
+                    <div class="tool-card-body">
+                      <h3>PDF → POWERPOINT</h3>
+                      <p>Turn PDF pages into crisp PowerPoint (.pptx) slides.</p>
                     </div>
                     <span class="tool-arrow" aria-hidden="true">→</span>
                   </button>
@@ -140,8 +225,19 @@
                       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
                     </div>
                     <div class="tool-card-body">
-                      <h3>PDF → Excel / CSV</h3>
+                      <h3>PDF → EXCEL / CSV</h3>
                       <p>Extract PDF tables &amp; rows into Excel-ready .csv spreadsheets.</p>
+                    </div>
+                    <span class="tool-arrow" aria-hidden="true">→</span>
+                  </button>
+
+                  <button type="button" class="tool-card" data-tool="pdf-to-pdfa" data-category="from-pdf">
+                    <div class="tool-icon icon-slate" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+                    </div>
+                    <div class="tool-card-body">
+                      <h3>PDF → PDF/A</h3>
+                      <p>Flatten forms &amp; add PDF/A-1b archival metadata for archiving.</p>
                     </div>
                     <span class="tool-arrow" aria-hidden="true">→</span>
                   </button>
@@ -153,47 +249,6 @@
                     <div class="tool-card-body">
                       <h3>PDF → Text / MD / HTML</h3>
                       <p>Extract clean TXT, Markdown (.md), or webpage HTML from PDFs.</p>
-                    </div>
-                    <span class="tool-arrow" aria-hidden="true">→</span>
-                  </button>
-
-                  <button type="button" class="tool-card" data-tool="pdf-to-img" data-category="from-pdf">
-                    <div class="tool-icon icon-cyan" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    </div>
-                    <div class="tool-card-body">
-                      <h3>PDF → Images</h3>
-                      <p>Export PDF pages as crisp PNG or JPG images (or ZIP).</p>
-                    </div>
-                    <span class="tool-arrow" aria-hidden="true">→</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="convert-subgroup" data-subgroup="to-pdf">
-                <div class="subgroup-label">
-                  <span>Convert to PDF</span>
-                  <small>2 tools</small>
-                </div>
-                <div class="tools-grid">
-                  <button type="button" class="tool-card" data-tool="word-to-pdf" data-category="to-pdf">
-                    <div class="tool-icon icon-indigo" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg>
-                    </div>
-                    <div class="tool-card-body">
-                      <h3>Word (.docx) → PDF</h3>
-                      <p>Turn .docx files into clean, formatted PDFs in your browser.</p>
-                    </div>
-                    <span class="tool-arrow" aria-hidden="true">→</span>
-                  </button>
-
-                  <button type="button" class="tool-card" data-tool="img-to-pdf" data-category="to-pdf">
-                    <div class="tool-icon icon-rose" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                    </div>
-                    <div class="tool-card-body">
-                      <h3>Images → PDF</h3>
-                      <p>Drag &amp; drop PNG, JPG, or WebP images into a clean PDF.</p>
                     </div>
                     <span class="tool-arrow" aria-hidden="true">→</span>
                   </button>

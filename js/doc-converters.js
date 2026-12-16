@@ -387,10 +387,607 @@
     };
   }
 
+  /**
+   * 5. POWERPOINT (.pptx) -> PDF
+   */
+  async function pptxToPdf(file, onProgress) {
+    if (!global.JSZip || !global.PDFLib) throw new Error('Required libraries are not loaded.');
+    const buf = await file.arrayBuffer();
+    const zip = await global.JSZip.loadAsync(buf);
+
+    const slidePaths = Object.keys(zip.files)
+      .filter((p) => /^ppt\/slides\/slide\d+\.xml$/i.test(p))
+      .sort((a, b) => {
+        const na = parseInt(a.match(/slide(\d+)\.xml/i)[1], 10);
+        const nb = parseInt(b.match(/slide(\d+)\.xml/i)[1], 10);
+        return na - nb;
+      });
+
+    if (slidePaths.length === 0) {
+      throw new Error('No slides found. Please upload a valid .pptx PowerPoint file.');
+    }
+
+    const { PDFDocument, StandardFonts, rgb } = global.PDFLib;
+    const pdfDoc = await PDFDocument.create();
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+    const slideW = 960;
+    const slideH = 540;
+    const margin = 56;
+    const maxW = slideW - margin * 2;
+
+    for (let i = 0; i < slidePaths.length; i++) {
+      const xmlStr = await zip.file(slidePaths[i]).async('text');
+      const xmlDoc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+      const spNodes = Array.from(xmlDoc.getElementsByTagName('p:sp'));
+
+      const page = pdfDoc.addPage([slideW, slideH]);
+      page.drawRectangle({ x: 0, y: 0, width: slideW, height: slideH, color: rgb(0.99, 0.99, 1) });
+      page.drawRectangle({ x: 0, y: slideH - 8, width: slideW, height: 8, color: rgb(0.15, 0.39, 0.92) });
+
+      let y = slideH - 64;
+      let slideHasText = false;
+
+      spNodes.forEach((sp, spIdx) => {
+        const nvPr = sp.getElementsByTagName('p:ph')[0];
+        const phType = (nvPr?.getAttribute('type') || '').toLowerCase();
+        const isTitle = phType.includes('title') || (spIdx === 0 && !phType);
+
+        const pNodes = Array.from(sp.getElementsByTagName('a:p'));
+        pNodes.forEach((p) => {
+          const txt = Array.from(p.getElementsByTagName('a:t'))
+            .map((t) => t.textContent || '')
+            .join('')
+            .trim();
+          if (!txt) return;
+          slideHasText = true;
+
+          const font = isTitle ? fontBold : fontRegular;
+          const size = isTitle ? 26 : 16;
+          const lh = isTitle ? 34 : 23;
+          const color = isTitle ? rgb(0.06, 0.09, 0.16) : rgb(0.2, 0.25, 0.34);
+          const prefix = !isTitle && p.getElementsByTagName('a:buChar').length > 0 ? '•  ' : '';
+
+          const wrapped = wrapTextLines(prefix + txt, font, size, maxW);
+          for (const line of wrapped) {
+            if (y < 48) break;
+            page.drawText(line, { x: margin, y, size, font, color });
+            y -= lh;
+          }
+          y -= isTitle ? 10 : 6;
+        });
+        y -= 6;
+      });
+
+      if (!slideHasText) {
+        page.drawText(`Slide ${i + 1} (No extractable text)`, {
+          x: margin,
+          y: slideH / 2,
+          size: 16,
+          font: fontRegular,
+          color: rgb(0.45, 0.5, 0.6)
+        });
+      }
+
+      page.drawText(`Slide ${i + 1} / ${slidePaths.length}`, {
+        x: slideW - 110,
+        y: 20,
+        size: 10,
+        font: fontRegular,
+        color: rgb(0.5, 0.55, 0.65)
+      });
+
+      if (onProgress) onProgress(i + 1, slidePaths.length);
+    }
+
+    const outBytes = await pdfDoc.save();
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${stripExt(file.name)}.pdf`,
+      size: outBytes.byteLength
+    };
+  }
+
+  /**
+   * 6. EXCEL (.xlsx) / CSV -> PDF
+   */
+  function colLettersToIndex(letters) {
+    let idx = 0;
+    for (let i = 0; i < letters.length; i++) {
+      idx = idx * 26 + (letters.charCodeAt(i) - 64);
+    }
+    return idx - 1;
+  }
+
+  async function parseXlsxRows(file) {
+    if (!global.JSZip) throw new Error('JSZip library is not loaded.');
+    const buf = await file.arrayBuffer();
+    const zip = await global.JSZip.loadAsync(buf);
+
+    // Read shared strings if present
+    const sharedStrings = [];
+    const ssFile = zip.file('xl/sharedStrings.xml');
+    if (ssFile) {
+      const ssXml = new DOMParser().parseFromString(await ssFile.async('text'), 'application/xml');
+      Array.from(ssXml.getElementsByTagName('si')).forEach((si) => {
+        const text = Array.from(si.getElementsByTagName('t'))
+          .map((t) => t.textContent || '')
+          .join('');
+        sharedStrings.push(text);
+      });
+    }
+
+    const sheetPaths = Object.keys(zip.files)
+      .filter((p) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(p))
+      .sort();
+    if (sheetPaths.length === 0) throw new Error('No worksheet found inside .xlsx file.');
+
+    const sheetXml = new DOMParser().parseFromString(await zip.file(sheetPaths[0]).async('text'), 'application/xml');
+    const rowNodes = Array.from(sheetXml.getElementsByTagName('row'));
+    const rows = [];
+
+    rowNodes.forEach((rowNode) => {
+      const rowArr = [];
+      Array.from(rowNode.getElementsByTagName('c')).forEach((c) => {
+        const ref = c.getAttribute('r') || '';
+        const colMatch = ref.match(/^([A-Z]+)/i);
+        const colIdx = colMatch ? colLettersToIndex(colMatch[1].toUpperCase()) : rowArr.length;
+        const t = c.getAttribute('t') || '';
+        let val = '';
+        if (t === 's') {
+          const idx = parseInt(c.getElementsByTagName('v')[0]?.textContent || '', 10);
+          val = !Number.isNaN(idx) ? sharedStrings[idx] ?? '' : '';
+        } else if (t === 'inlineStr') {
+          val = Array.from(c.getElementsByTagName('t'))
+            .map((el) => el.textContent || '')
+            .join('');
+        } else {
+          val = c.getElementsByTagName('v')[0]?.textContent || '';
+        }
+        while (rowArr.length <= colIdx) rowArr.push('');
+        rowArr[colIdx] = val;
+      });
+      if (rowArr.some((cell) => String(cell).trim() !== '')) rows.push(rowArr);
+    });
+
+    return rows;
+  }
+
+  function parseSimpleCsv(text) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      const next = text[i + 1];
+      if (inQuotes) {
+        if (ch === '"' && next === '"') { field += '"'; i++; }
+        else if (ch === '"') inQuotes = false;
+        else field += ch;
+      } else {
+        if (ch === '"') inQuotes = true;
+        else if (ch === ',') { row.push(field); field = ''; }
+        else if (ch === '\r' && next === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; }
+        else if (ch === '\n' || ch === '\r') { row.push(field); rows.push(row); row = []; field = ''; }
+        else field += ch;
+      }
+    }
+    if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+    return rows.filter((r) => r.some((c) => String(c).trim() !== ''));
+  }
+
+  async function excelToPdf(file, onProgress) {
+    if (!global.PDFLib) throw new Error('PDF library is not loaded.');
+    const isCsv = file.name.toLowerCase().endsWith('.csv') || file.type === 'text/csv';
+    const rows = isCsv ? parseSimpleCsv(await file.text()) : await parseXlsxRows(file);
+
+    if (!rows || rows.length === 0) {
+      throw new Error('No spreadsheet data found in this file.');
+    }
+
+    const maxCols = Math.min(12, Math.max(1, ...rows.map((r) => r.length)));
+    const landscape = maxCols > 5;
+    const pageW = landscape ? 841.89 : 595.28;
+    const pageH = landscape ? 595.28 : 841.89;
+    const margin = 36;
+    const tableW = pageW - margin * 2;
+    const colW = tableW / maxCols;
+    const rowH = 22;
+
+    const { PDFDocument, StandardFonts, rgb } = global.PDFLib;
+    const pdfDoc = await PDFDocument.create();
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+    let page = pdfDoc.addPage([pageW, pageH]);
+    let y = pageH - margin;
+
+    page.drawText(safeWinAnsi(stripExt(file.name)), { x: margin, y: y - 4, size: 13, font: fontBold, color: rgb(0.06, 0.09, 0.16) });
+    y -= 24;
+
+    const fontSize = maxCols > 7 ? 8.5 : 9.5;
+
+    for (let r = 0; r < rows.length; r++) {
+      if (y - rowH < margin) {
+        page = pdfDoc.addPage([pageW, pageH]);
+        y = pageH - margin;
+      }
+
+      const isHeader = r === 0;
+      const bg = isHeader ? rgb(0.15, 0.39, 0.92) : r % 2 === 1 ? rgb(0.97, 0.98, 0.99) : rgb(1, 1, 1);
+      page.drawRectangle({
+        x: margin,
+        y: y - rowH,
+        width: tableW,
+        height: rowH,
+        color: bg,
+        borderColor: rgb(0.85, 0.88, 0.92),
+        borderWidth: 0.6
+      });
+
+      const row = rows[r];
+      for (let c = 0; c < maxCols; c++) {
+        const rawCell = safeWinAnsi(row[c] ?? '');
+        let cellText = rawCell;
+        const font = isHeader ? fontBold : fontRegular;
+        const maxCellW = colW - 10;
+        while (cellText.length > 1 && font.widthOfTextAtSize(cellText, fontSize) > maxCellW) {
+          cellText = cellText.slice(0, -2) + '…';
+        }
+        page.drawText(cellText, {
+          x: margin + c * colW + 5,
+          y: y - rowH + 7,
+          size: fontSize,
+          font,
+          color: isHeader ? rgb(1, 1, 1) : rgb(0.15, 0.2, 0.28)
+        });
+      }
+
+      y -= rowH;
+      if (onProgress && r % 20 === 0) onProgress(r + 1, rows.length);
+    }
+
+    if (onProgress) onProgress(rows.length, rows.length);
+    const outBytes = await pdfDoc.save();
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${stripExt(file.name)}.pdf`,
+      size: outBytes.byteLength
+    };
+  }
+
+  /**
+   * 7. HTML -> PDF
+   */
+  async function htmlToPdf(htmlString, title = 'webpage', onProgress) {
+    if (!global.PDFLib) throw new Error('PDF library is not loaded.');
+    const raw = (htmlString || '').trim();
+    if (!raw) throw new Error('Paste HTML code or upload an .html file first.');
+
+    const doc = new DOMParser().parseFromString(raw, 'text/html');
+    doc.querySelectorAll('script, style, noscript, svg').forEach((el) => el.remove());
+
+    const blocks = [];
+    const walk = (node) => {
+      if (node.nodeType !== 1) return;
+      const tag = node.tagName.toLowerCase();
+      if (['h1', 'h2', 'h3', 'h4', 'p', 'li', 'blockquote', 'pre', 'tr'].includes(tag)) {
+        const text =
+          tag === 'tr'
+            ? Array.from(node.children).map((c) => c.textContent.trim()).join('   |   ')
+            : node.textContent.replace(/\s+/g, ' ').trim();
+        if (text) blocks.push({ tag, text });
+        return;
+      }
+      Array.from(node.children).forEach(walk);
+    };
+
+    if (doc.body) {
+      walk(doc.body);
+      if (blocks.length === 0 && doc.body.textContent.trim()) {
+        doc.body.textContent
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .forEach((text) => blocks.push({ tag: 'p', text }));
+      }
+    }
+
+    if (blocks.length === 0) throw new Error('No readable text content found in this HTML.');
+
+    const { PDFDocument, StandardFonts, rgb } = global.PDFLib;
+    const pdfDoc = await PDFDocument.create();
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const fontMono = await pdfDoc.embedFont(StandardFonts.Courier);
+
+    const pageW = 595.28;
+    const pageH = 841.89;
+    const margin = 52;
+    const maxW = pageW - margin * 2;
+    let page = pdfDoc.addPage([pageW, pageH]);
+    let y = pageH - margin;
+
+    const ensureSpace = (needed) => {
+      if (y - needed < margin) {
+        page = pdfDoc.addPage([pageW, pageH]);
+        y = pageH - margin;
+      }
+    };
+
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      let font = fontRegular;
+      let size = 11;
+      let lh = 16;
+      let color = rgb(0.15, 0.2, 0.28);
+      let indent = 0;
+      let text = b.text;
+
+      if (b.tag === 'h1') { font = fontBold; size = 20; lh = 26; color = rgb(0.06, 0.09, 0.16); }
+      else if (b.tag === 'h2') { font = fontBold; size = 16; lh = 22; color = rgb(0.08, 0.12, 0.2); }
+      else if (b.tag === 'h3' || b.tag === 'h4') { font = fontBold; size = 13; lh = 18; }
+      else if (b.tag === 'li') { indent = 14; text = '•  ' + b.text; }
+      else if (b.tag === 'pre') { font = fontMono; size = 9.5; lh = 14; indent = 8; }
+      else if (b.tag === 'blockquote') { indent = 14; color = rgb(0.35, 0.42, 0.52); }
+
+      const wrapped = wrapTextLines(text, font, size, maxW - indent);
+      for (const line of wrapped) {
+        ensureSpace(lh);
+        page.drawText(line, { x: margin + indent, y, size, font, color });
+        y -= lh;
+      }
+      y -= b.tag.startsWith('h') ? 6 : 4;
+      if (onProgress && i % 15 === 0) onProgress(i + 1, blocks.length);
+    }
+
+    if (onProgress) onProgress(blocks.length, blocks.length);
+    const outBytes = await pdfDoc.save();
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${stripExt(title || 'webpage')}.pdf`,
+      size: outBytes.byteLength
+    };
+  }
+
+  /**
+   * 8. PDF -> POWERPOINT (.pptx OpenXML Presentation)
+   */
+  async function pdfToPptx(file, onProgress) {
+    ensurePdfJsWorker();
+    if (!global.JSZip) throw new Error('JSZip library is not loaded.');
+
+    const bytes = await file.arrayBuffer();
+    const pdf = await global.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+    const total = pdf.numPages;
+
+    const firstPage = await pdf.getPage(1);
+    const firstVp = firstPage.getViewport({ scale: 1 });
+    const cx = Math.round(firstVp.width * 12700);
+    const cy = Math.round(firstVp.height * 12700);
+
+    const zip = new global.JSZip();
+    const slideOverrides = [];
+    const sldIdList = [];
+    const presRels = [];
+
+    for (let i = 1; i <= total; i++) {
+      const page = await pdf.getPage(i);
+      const vp = page.getViewport({ scale: 1.5 });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(vp.width));
+      canvas.height = Math.max(1, Math.floor(vp.height));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+      const pngBlob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+      const pngBuf = await pngBlob.arrayBuffer();
+      zip.file(`ppt/media/slide${i}.png`, pngBuf);
+
+      const slideCx = Math.round(page.getViewport({ scale: 1 }).width * 12700);
+      const slideCy = Math.round(page.getViewport({ scale: 1 }).height * 12700);
+
+      zip.file(
+        `ppt/slides/slide${i}.xml`,
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld>
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+      <p:pic>
+        <p:nvPicPr><p:cNvPr id="2" name="Page ${i}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+        <p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+        <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${slideCx}" cy="${slideCy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+      </p:pic>
+    </p:spTree>
+  </p:cSld>
+  <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
+</p:sld>`
+      );
+
+      zip.file(
+        `ppt/slides/_rels/slide${i}.xml.rels`,
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/slide${i}.png"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+</Relationships>`
+      );
+
+      slideOverrides.push(
+        `<Override PartName="/ppt/slides/slide${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`
+      );
+      sldIdList.push(`<p:sldId id="${255 + i}" r:id="rId${i + 1}"/>`);
+      presRels.push(
+        `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i}.xml"/>`
+      );
+
+      if (onProgress) onProgress(i, total);
+    }
+
+    zip.file(
+      '[Content_Types].xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
+  <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+  <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+  <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+  <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+  ${slideOverrides.join('\n  ')}
+</Types>`
+    );
+
+    zip.file(
+      '_rels/.rels',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/presentation" Target="ppt/presentation.xml"/>
+</Relationships>`
+    );
+
+    zip.file(
+      'ppt/presentation.xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+  <p:sldIdLst>${sldIdList.join('')}</p:sldIdLst>
+  <p:sldSz cx="${cx}" cy="${cy}"/>
+  <p:notesSz cx="${cy}" cy="${cx}"/>
+</p:presentation>`
+    );
+
+    zip.file(
+      'ppt/_rels/presentation.xml.rels',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+  ${presRels.join('\n  ')}
+</Relationships>`
+    );
+
+    zip.file(
+      'ppt/slideMasters/slideMaster1.xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+  <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+  <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
+</p:sldMaster>`
+    );
+
+    zip.file(
+      'ppt/slideMasters/_rels/slideMaster1.xml.rels',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+</Relationships>`
+    );
+
+    zip.file(
+      'ppt/slideLayouts/slideLayout1.xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank">
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+</p:sldLayout>`
+    );
+
+    zip.file(
+      'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
+</Relationships>`
+    );
+
+    zip.file(
+      'ppt/theme/theme1.xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="FileCrate">
+  <a:themeElements>
+    <a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F497D"/></a:dk2><a:lt2><a:srgbClr val="EEECE1"/></a:lt2><a:accent1><a:srgbClr val="4F81BD"/></a:accent1><a:accent2><a:srgbClr val="C0504D"/></a:accent2><a:accent3><a:srgbClr val="9BBB59"/></a:accent3><a:accent4><a:srgbClr val="8064A2"/></a:accent4><a:accent5><a:srgbClr val="4BACC6"/></a:accent5><a:accent6><a:srgbClr val="F79646"/></a:accent6><a:hlink><a:srgbClr val="0000FF"/></a:hlink><a:folHlink><a:srgbClr val="800080"/></a:folHlink></a:clrScheme>
+    <a:fontScheme name="Office"><a:majorFont><a:latin typeface="Calibri"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme>
+    <a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>
+  </a:themeElements>
+</a:theme>`
+    );
+
+    const blob = await zip.generateAsync({
+      type: 'blob',
+      mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    });
+
+    return {
+      blob,
+      filename: `${stripExt(file.name)}.pptx`,
+      size: blob.size
+    };
+  }
+
+  /**
+   * 9. PDF -> ARCHIVAL PDF/A (Flatten Forms + PDF/A-1b XMP Metadata + Marked Info)
+   */
+  async function pdfToPdfA(file, onProgress) {
+    if (!global.PDFLib) throw new Error('PDF library is not loaded.');
+    const { PDFDocument, PDFName } = global.PDFLib;
+    const bytes = await file.arrayBuffer();
+    const pdfDoc = await PDFDocument.load(bytes);
+
+    if (onProgress) onProgress(1, 3);
+    try {
+      const form = pdfDoc.getForm();
+      form.flatten();
+    } catch {
+      // No interactive form fields present
+    }
+
+    const xmp = `<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">
+      <pdfaid:part>1</pdfaid:part>
+      <pdfaid:conformance>B</pdfaid:conformance>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>`;
+
+    const xmpStream = pdfDoc.context.stream(xmp, {
+      Type: 'Metadata',
+      Subtype: 'XML'
+    });
+    const xmpRef = pdfDoc.context.register(xmpStream);
+    pdfDoc.catalog.set(PDFName.of('Metadata'), xmpRef);
+    pdfDoc.catalog.set(PDFName.of('MarkInfo'), pdfDoc.context.obj({ Marked: true }));
+
+    if (onProgress) onProgress(2, 3);
+    const outBytes = await pdfDoc.save({ useObjectStreams: false });
+    if (onProgress) onProgress(3, 3);
+
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${stripExt(file.name)}-pdfa.pdf`,
+      size: outBytes.byteLength
+    };
+  }
+
   global.DocConverters = {
     pdfToDocx,
     docxToPdf,
     pdfToCsv,
-    pdfToTextFormat
+    pdfToTextFormat,
+    pptxToPdf,
+    excelToPdf,
+    htmlToPdf,
+    pdfToPptx,
+    pdfToPdfA
   };
 })(window);

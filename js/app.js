@@ -172,6 +172,41 @@
       subtitle: 'Extract clean plain text (.txt), Markdown (.md), or webpage (.html) from PDFs.',
       accept: 'application/pdf,.pdf',
       multiple: false
+    },
+    'pptx-to-pdf': {
+      id: 'pptx-to-pdf',
+      title: 'POWERPOINT (.pptx) → PDF',
+      subtitle: 'Convert PowerPoint .pptx slide text into widescreen PDF slides locally.',
+      accept: '.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      multiple: false
+    },
+    'excel-to-pdf': {
+      id: 'excel-to-pdf',
+      title: 'EXCEL / CSV → PDF',
+      subtitle: 'Turn .xlsx or .csv spreadsheets into cleanly formatted PDF tables offline.',
+      accept: '.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      multiple: false
+    },
+    'html-to-pdf': {
+      id: 'html-to-pdf',
+      title: 'HTML → PDF',
+      subtitle: 'Convert .html files or pasted HTML markup into a clean A4 PDF locally.',
+      accept: '.html,.htm,text/html',
+      multiple: false
+    },
+    'pdf-to-pptx': {
+      id: 'pdf-to-pptx',
+      title: 'PDF → POWERPOINT (.pptx)',
+      subtitle: 'Convert every PDF page into a crisp PowerPoint (.pptx) presentation.',
+      accept: 'application/pdf,.pdf',
+      multiple: false
+    },
+    'pdf-to-pdfa': {
+      id: 'pdf-to-pdfa',
+      title: 'PDF → Archival PDF/A',
+      subtitle: 'Flatten interactive forms and embed PDF/A-1b XMP & Marked metadata for archiving.',
+      accept: 'application/pdf,.pdf',
+      multiple: false
     }
   };
 
@@ -307,7 +342,13 @@
       pdfToCsvFile: null,
       csvGap: 14,
       pdfToTextFile: null,
-      textFormat: 'txt'
+      textFormat: 'txt',
+      pptxToPdfFile: null,
+      excelToPdfFile: null,
+      htmlInput: '<h1>Sample Report</h1>\n<p>Converted 100% locally in your browser with FileCrate.</p>\n<ul>\n  <li>Zero uploads</li>\n  <li>Instant PDF export</li>\n</ul>',
+      htmlTitle: 'webpage-document',
+      pdfToPptxFile: null,
+      pdfToPdfaFile: null
     }
   };
 
@@ -613,6 +654,11 @@
     if (state.activeTool === 'word-to-pdf') bodyHtml = renderWordToPdfBody();
     if (state.activeTool === 'pdf-to-csv') bodyHtml = renderPdfToCsvBody();
     if (state.activeTool === 'pdf-to-text') bodyHtml = renderPdfToTextBody();
+    if (state.activeTool === 'pptx-to-pdf') bodyHtml = renderPptxToPdfBody();
+    if (state.activeTool === 'excel-to-pdf') bodyHtml = renderExcelToPdfBody();
+    if (state.activeTool === 'html-to-pdf') bodyHtml = renderHtmlToPdfBody();
+    if (state.activeTool === 'pdf-to-pptx') bodyHtml = renderPdfToPptxBody();
+    if (state.activeTool === 'pdf-to-pdfa') bodyHtml = renderPdfToPdfaBody();
 
     const statusHtml = state.error
       ? `<div class="status-box error">${escapeHtml(state.error)}</div>`
@@ -2501,6 +2547,166 @@
     `;
   }
 
+  function renderPptxToPdfBody() {
+    const f = state.docConvData.pptxToPdfFile;
+    if (!f) {
+      return renderDropzoneHtml({
+        id: 'dz-pptx2p',
+        title: 'Drop a PowerPoint (.pptx) file to convert to PDF',
+        subtitle: 'Extracts slide titles and text into clean 16:9 PDF slides offline.',
+        accept: TOOLS_META['pptx-to-pdf'].accept,
+        multiple: false,
+        buttonText: 'Choose .pptx File'
+      });
+    }
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">PPTX</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(f.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-pptx2p-reset">Change File</button>
+        </div>
+      </div>
+      <div class="controls-panel">
+        <p class="file-sub" style="margin:0 0 14px;">Extracts text and slide structure cleanly into landscape PDF pages (complex charts/animations are not rendered offline).</p>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-pptx2p" ${state.busy ? 'disabled' : ''}>
+          Convert PowerPoint to PDF
+        </button>
+      </div>
+    `;
+  }
+
+  function renderExcelToPdfBody() {
+    const f = state.docConvData.excelToPdfFile;
+    if (!f) {
+      return renderDropzoneHtml({
+        id: 'dz-xl2p',
+        title: 'Drop an Excel (.xlsx) or CSV (.csv) file to convert to PDF',
+        subtitle: 'Renders spreadsheet rows into a bordered, readable PDF table locally.',
+        accept: TOOLS_META['excel-to-pdf'].accept,
+        multiple: false,
+        buttonText: 'Choose .xlsx or .csv'
+      });
+    }
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">XLS</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(f.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-xl2p-reset">Change File</button>
+        </div>
+      </div>
+      <div class="controls-panel">
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-xl2p" ${state.busy ? 'disabled' : ''}>
+          Convert Spreadsheet to PDF
+        </button>
+      </div>
+    `;
+  }
+
+  function renderHtmlToPdfBody() {
+    const dc = state.docConvData;
+    return `
+      <div class="tool-layout">
+        <div>
+          <div class="thumb-toolbar">
+            <label for="html2p-input" style="font-weight:600; font-size:0.9rem;">Paste HTML or load an .html file</label>
+            <label class="mini-btn" style="cursor:pointer;">Load .html File<input type="file" id="html2p-file" class="hidden" accept=".html,.htm,text/html" /></label>
+          </div>
+          <textarea id="html2p-input" class="code-textarea">${escapeHtml(dc.htmlInput)}</textarea>
+        </div>
+        <div class="controls-panel">
+          <h4>PDF Export Settings</h4>
+          <div class="field-group">
+            <label for="html2p-title">Output Filename</label>
+            <input type="text" id="html2p-title" class="input" value="${escapeHtml(dc.htmlTitle)}" />
+          </div>
+          <p class="file-sub" style="margin-bottom:14px;">Converts headings, paragraphs, lists, quotes, code blocks, and tables into a clean A4 PDF.</p>
+          <button type="button" class="btn btn-primary" style="width:100%;" id="btn-run-html2p" ${state.busy ? 'disabled' : ''}>
+            Convert HTML to PDF
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPdfToPptxBody() {
+    const f = state.docConvData.pdfToPptxFile;
+    if (!f) {
+      return renderDropzoneHtml({
+        id: 'dz-p2pptx',
+        title: 'Drop a PDF to convert to PowerPoint (.pptx)',
+        subtitle: 'Turns each PDF page into a high-resolution slide in a .pptx deck.',
+        accept: TOOLS_META['pdf-to-pptx'].accept,
+        multiple: false,
+        buttonText: 'Choose PDF'
+      });
+    }
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">PDF</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(f.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-p2pptx-reset">Change File</button>
+        </div>
+      </div>
+      <div class="controls-panel">
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-p2pptx" ${state.busy ? 'disabled' : ''}>
+          Convert PDF to PowerPoint (.pptx)
+        </button>
+      </div>
+    `;
+  }
+
+  function renderPdfToPdfaBody() {
+    const f = state.docConvData.pdfToPdfaFile;
+    if (!f) {
+      return renderDropzoneHtml({
+        id: 'dz-p2pdfa',
+        title: 'Drop a PDF to prepare Archival PDF/A',
+        subtitle: 'Flattens form fields and embeds PDF/A-1b XMP & Marked metadata locally.',
+        accept: TOOLS_META['pdf-to-pdfa'].accept,
+        multiple: false,
+        buttonText: 'Choose PDF'
+      });
+    }
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">PDF</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(f.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-p2pdfa-reset">Change File</button>
+        </div>
+      </div>
+      <div class="controls-panel">
+        <p class="file-sub" style="margin:0 0 14px;">Flattens interactive form fields, sets Marked catalog metadata, and embeds PDF/A-1b XMP identification for archiving. (If strict institutional ISO 19005 validation is required, verify output with VeraPDF.)</p>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-p2pdfa" ${state.busy ? 'disabled' : ''}>
+          Convert to Archival PDF/A
+        </button>
+      </div>
+    `;
+  }
+
   /* ========================================================================
      EVENT WIRING FOR ACTIVE TOOL WORKSPACE
      ======================================================================== */
@@ -3954,6 +4160,95 @@
       const dc = state.docConvData;
       runTask(`Converting PDF to .${dc.textFormat} locally...`, (onProg) =>
         window.DocConverters.pdfToTextFormat(dc.pdfToTextFile, dc.textFormat, onProg)
+      );
+    });
+
+    // 21. PPTX -> PDF, EXCEL -> PDF, HTML -> PDF, PDF -> PPTX, PDF -> PDF/A
+    bindDropzone('dz-pptx2p', (files) => {
+      if (!files[0]) return;
+      state.docConvData.pptxToPdfFile = files[0];
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-pptx2p-reset')?.addEventListener('click', () => {
+      state.docConvData.pptxToPdfFile = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-run-pptx2p')?.addEventListener('click', () => {
+      runTask('Converting PowerPoint (.pptx) to PDF locally...', (onProg) =>
+        window.DocConverters.pptxToPdf(state.docConvData.pptxToPdfFile, onProg)
+      );
+    });
+
+    bindDropzone('dz-xl2p', (files) => {
+      if (!files[0]) return;
+      state.docConvData.excelToPdfFile = files[0];
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-xl2p-reset')?.addEventListener('click', () => {
+      state.docConvData.excelToPdfFile = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-run-xl2p')?.addEventListener('click', () => {
+      runTask('Converting spreadsheet to PDF locally...', (onProg) =>
+        window.DocConverters.excelToPdf(state.docConvData.excelToPdfFile, onProg)
+      );
+    });
+
+    document.getElementById('html2p-input')?.addEventListener('input', (e) => {
+      state.docConvData.htmlInput = e.target.value;
+    });
+    document.getElementById('html2p-title')?.addEventListener('input', (e) => {
+      state.docConvData.htmlTitle = e.target.value;
+    });
+    document.getElementById('html2p-file')?.addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      state.docConvData.htmlInput = await f.text();
+      state.docConvData.htmlTitle = f.name.replace(/\.[^/.]+$/, '');
+      renderWorkspace();
+    });
+    document.getElementById('btn-run-html2p')?.addEventListener('click', () => {
+      const dc = state.docConvData;
+      runTask('Converting HTML to PDF locally...', (onProg) =>
+        window.DocConverters.htmlToPdf(dc.htmlInput, dc.htmlTitle, onProg)
+      );
+    });
+
+    bindDropzone('dz-p2pptx', (files) => {
+      if (!files[0]) return;
+      state.docConvData.pdfToPptxFile = files[0];
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-p2pptx-reset')?.addEventListener('click', () => {
+      state.docConvData.pdfToPptxFile = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-run-p2pptx')?.addEventListener('click', () => {
+      runTask('Converting PDF pages to PowerPoint (.pptx)...', (onProg) =>
+        window.DocConverters.pdfToPptx(state.docConvData.pdfToPptxFile, onProg)
+      );
+    });
+
+    bindDropzone('dz-p2pdfa', (files) => {
+      if (!files[0]) return;
+      state.docConvData.pdfToPdfaFile = files[0];
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-p2pdfa-reset')?.addEventListener('click', () => {
+      state.docConvData.pdfToPdfaFile = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-run-p2pdfa')?.addEventListener('click', () => {
+      runTask('Preparing archival PDF/A locally...', (onProg) =>
+        window.DocConverters.pdfToPdfA(state.docConvData.pdfToPdfaFile, onProg)
       );
     });
   }

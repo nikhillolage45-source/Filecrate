@@ -6,7 +6,7 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://nikhillolage45-source.github.io/Filecrate/pdf-to-word.html</loc>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/images-to-pdf.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -16,7 +16,42 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/powerpoint-to-pdf.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/excel-to-pdf.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/html-to-pdf.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/pdf-to-images.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/pdf-to-word.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/pdf-to-powerpoint.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://nikhillolage45-source.github.io/Filecrate/pdf-to-csv.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/pdf-to-pdfa.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -41,22 +76,12 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://nikhillolage45-source.github.io/Filecrate/watermark-pdf.html</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://nikhillolage45-source.github.io/Filecrate/images-to-pdf.html</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://nikhillolage45-source.github.io/Filecrate/pdf-to-images.html</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://nikhillolage45-source.github.io/Filecrate/sign-pdf.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/watermark-pdf.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -71,6 +96,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/clear-text-image.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://nikhillolage45-source.github.io/Filecrate/compress-image-kb.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -81,17 +111,12 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://nikhillolage45-source.github.io/Filecrate/remove-photo-exif.html</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://nikhillolage45-source.github.io/Filecrate/passport-photo-cropper.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://nikhillolage45-source.github.io/Filecrate/clear-text-image.html</loc>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/remove-photo-exif.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
