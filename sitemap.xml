@@ -6,6 +6,26 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/pdf-to-word.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/word-to-pdf.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/pdf-to-csv.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://nikhillolage45-source.github.io/Filecrate/pdf-to-text.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://nikhillolage45-source.github.io/Filecrate/merge-pdf.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>

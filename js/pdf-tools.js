@@ -637,6 +637,380 @@
     };
   }
 
+  function escapeXml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
+  function safeWinAnsi(str) {
+    return String(str ?? '').replace(/[^\u0020-\u00FF•–—‘’“”…€\n\r\t]/g, '');
+  }
+
+  /**
+   * Shared helper: extract structured rows (with x/y/fontSize) from selectable PDF text
+   */
+  async function extractStructuredPdfPages(file, onProgress) {
+    ensurePdfJsWorker();
+    const bytes = await readFileAsArrayBuffer(file);
+    const pdf = await global.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+    const total = pdf.numPages;
+    const pagesData = [];
+    const allSizes = [];
+
+    for (let i = 1; i <= total; i++) {
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      const rawItems = (tc.items || [])
+        .filter((it) => it.str && it.str.trim() !== '')
+        .map((it) => {
+          const fs = Math.hypot(it.transform[0], it.transform[1]) || 11;
+          allSizes.push(fs);
+          return {
+            str: it.str,
+            x: it.transform[4],
+            y: it.transform[5],
+            width: it.width || 0,
+            fontSize: fs
+          };
+        });
+
+      rawItems.sort((a, b) => b.y - a.y || a.x - b.x);
+
+      const rows = [];
+      for (const item of rawItems) {
+        const lastRow = rows[rows.length - 1];
+        const tol = Math.max(3.5, item.fontSize * 0.45);
+        if (lastRow && Math.abs(lastRow.y - item.y) <= tol) {
+          lastRow.items.push(item);
+          lastRow.maxFont = Math.max(lastRow.maxFont, item.fontSize);
+        } else {
+          rows.push({ y: item.y, maxFont: item.fontSize, items: [item] });
+        }
+      }
+
+      rows.forEach((row) => {
+        row.items.sort((a, b) => a.x - b.x);
+        row.text = row.items.map((it) => it.str).join(' ').replace(/\s+/g, ' ').trim();
+      });
+
+      pagesData.push({ pageNumber: i, rows });
+      if (onProgress) onProgress(i, total);
+    }
+
+    const totalText = pagesData.reduce((acc, p) => acc + p.rows.length, 0);
+    if (totalText === 0) {
+      throw new Error('No selectable text found in this PDF (it may be a scanned image-only PDF).');
+    }
+
+    allSizes.sort((a, b) => a - b);
+    const medianFont = allSizes[Math.floor(allSizes.length / 2)] || 11;
+    return { pagesData, medianFont, totalPages: total };
+  }
+
+  /**
+   * 10. PDF -> WORD (.docx) using JSZip OOXML
+   */
+  async function pdfToDocx(file, onProgress) {
+    if (!global.JSZip) throw new Error('JSZip library is not loaded.');
+    const { pagesData, medianFont } = await extractStructuredPdfPages(file, onProgress);
+
+    const paragraphsXml = [];
+    pagesData.forEach((p, pageIdx) => {
+      if (pageIdx > 0) {
+        paragraphsXml.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
+      }
+      p.rows.forEach((row) => {
+        if (!row.text) return;
+        const isH1 = row.maxFont >= medianFont * 1.45;
+        const isH2 = !isH1 && row.maxFont >= medianFont * 1.2;
+        const styleXml = isH1
+          ? '<w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
+          : isH2
+          ? '<w:pPr><w:pStyle w:val="Heading2"/></w:pPr>'
+          : '<w:pPr><w:spacing w:after="120"/></w:pPr>';
+        paragraphsXml.push(
+          `<w:p>${styleXml}<w:r><w:t xml:space="preserve">${escapeXml(row.text)}</w:t></w:r></w:p>`
+        );
+      });
+    });
+
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+</Types>`;
+
+    const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+    <w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/></w:rPr>
+  </w:style>
+  <w:style w:type="paragraph" w:styleId="Heading1">
+    <w:name w:val="heading 1"/>
+    <w:pPr><w:spacing w:before="200" w:after="120"/></w:pPr>
+    <w:rPr><w:b/><w:sz w:val="34"/><w:color w:val="0F172A"/></w:rPr>
+  </w:style>
+  <w:style w:type="paragraph" w:styleId="Heading2">
+    <w:name w:val="heading 2"/>
+    <w:pPr><w:spacing w:before="160" w:after="100"/></w:pPr>
+    <w:rPr><w:b/><w:sz w:val="28"/><w:color w:val="1E293B"/></w:rPr>
+  </w:style>
+</w:styles>`;
+
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${paragraphsXml.join('\n    ')}
+    <w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>
+  </w:body>
+</w:document>`;
+
+    const zip = new global.JSZip();
+    zip.file('[Content_Types].xml', contentTypesXml);
+    zip.file('_rels/.rels', relsXml);
+    zip.file('word/styles.xml', stylesXml);
+    zip.file('word/document.xml', documentXml);
+
+    const blob = await zip.generateAsync({
+      type: 'blob',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    });
+
+    return {
+      blob,
+      filename: `${stripPdfExt(file.name)}.docx`,
+      size: blob.size
+    };
+  }
+
+  /**
+   * 11. PDF -> EXCEL / CSV (.csv)
+   */
+  async function pdfToCsv(file, onProgress) {
+    const { pagesData } = await extractStructuredPdfPages(file, onProgress);
+    const escCell = (v) => {
+      const s = String(v ?? '');
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+
+    const csvLines = [];
+    pagesData.forEach((p) => {
+      p.rows.forEach((row) => {
+        const cells = [];
+        let current = '';
+        let prevEnd = null;
+        for (const it of row.items) {
+          const gap = prevEnd !== null ? it.x - prevEnd : 0;
+          const colGapThreshold = Math.max(10, it.fontSize * 1.15);
+          if (prevEnd !== null && gap > colGapThreshold) {
+            cells.push(current.trim());
+            current = it.str;
+          } else {
+            current = current ? `${current} ${it.str}` : it.str;
+          }
+          prevEnd = it.x + (it.width || it.str.length * it.fontSize * 0.5);
+        }
+        if (current.trim()) cells.push(current.trim());
+        if (cells.length) csvLines.push(cells.map(escCell).join(','));
+      });
+    });
+
+    const csvText = csvLines.join('\n');
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
+    return {
+      blob,
+      filename: `${stripPdfExt(file.name)}.csv`,
+      size: blob.size,
+      previewText: csvText.slice(0, 3000)
+    };
+  }
+
+  /**
+   * 12. PDF -> TEXT / MARKDOWN / HTML
+   */
+  async function pdfToTextOrHtml(file, format = 'txt', onProgress) {
+    const { pagesData, medianFont } = await extractStructuredPdfPages(file, onProgress);
+    const baseName = stripPdfExt(file.name);
+
+    if (format === 'html') {
+      const blocks = [];
+      pagesData.forEach((p) => {
+        blocks.push(`<section class="pdf-page" data-page="${p.pageNumber}">`);
+        p.rows.forEach((row) => {
+          const tag = row.maxFont >= medianFont * 1.4 ? 'h1' : row.maxFont >= medianFont * 1.2 ? 'h2' : 'p';
+          blocks.push(`<${tag}>${escapeXml(row.text)}</${tag}>`);
+        });
+        blocks.push('</section>');
+      });
+
+      const htmlDoc = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeXml(baseName)}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 780px; margin: 40px auto; padding: 0 20px; color: #0f172a; line-height: 1.6; }
+    .pdf-page { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid #e2e8f0; }
+    h1 { font-size: 1.6rem; margin: 0 0 12px; }
+    h2 { font-size: 1.25rem; margin: 18px 0 8px; }
+    p { margin: 0 0 10px; }
+  </style>
+</head>
+<body>
+${blocks.join('\n')}
+</body>
+</html>`;
+      const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+      return { blob, filename: `${baseName}.html`, size: blob.size, previewText: htmlDoc.slice(0, 3000) };
+    }
+
+    if (format === 'md') {
+      const lines = [];
+      pagesData.forEach((p, idx) => {
+        if (idx > 0) lines.push('\n---\n');
+        p.rows.forEach((row) => {
+          if (row.maxFont >= medianFont * 1.4) lines.push(`# ${row.text}`);
+          else if (row.maxFont >= medianFont * 1.2) lines.push(`## ${row.text}`);
+          else lines.push(row.text);
+        });
+      });
+      const mdText = lines.join('\n\n');
+      const blob = new Blob([mdText], { type: 'text/markdown;charset=utf-8' });
+      return { blob, filename: `${baseName}.md`, size: blob.size, previewText: mdText.slice(0, 3000) };
+    }
+
+    const txtOut = pagesData
+      .map((p) => (pagesData.length > 1 ? `--- Page ${p.pageNumber} ---\n` : '') + p.rows.map((r) => r.text).join('\n'))
+      .join('\n\n');
+    const blob = new Blob([txtOut], { type: 'text/plain;charset=utf-8' });
+    return { blob, filename: `${baseName}.txt`, size: blob.size, previewText: txtOut.slice(0, 3000) };
+  }
+
+  /**
+   * 13. WORD (.docx) / TEXT / HTML -> PDF
+   */
+  async function docxOrTextToPdf(file, opts = {}, onProgress) {
+    const { PDFDocument, StandardFonts, rgb } = global.PDFLib;
+    const nameLower = (file.name || '').toLowerCase();
+    let paragraphs = [];
+
+    if (nameLower.endsWith('.docx')) {
+      if (!global.JSZip) throw new Error('JSZip library is not loaded.');
+      const buf = await readFileAsArrayBuffer(file);
+      const zip = await global.JSZip.loadAsync(buf);
+      const docEntry = zip.file('word/document.xml');
+      if (!docEntry) throw new Error('Invalid .docx file (word/document.xml not found).');
+      const xmlStr = await docEntry.async('string');
+      const xmlDoc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+      const pNodes = Array.from(xmlDoc.getElementsByTagName('w:p'));
+      pNodes.forEach((p) => {
+        const textNodes = Array.from(p.getElementsByTagName('w:t'));
+        const txt = textNodes.map((t) => t.textContent || '').join('').trim();
+        const styleEl = p.getElementsByTagName('w:pStyle')[0];
+        const styleVal = styleEl?.getAttribute('w:val') || '';
+        if (txt) {
+          paragraphs.push({
+            text: txt,
+            heading: /heading1|title/i.test(styleVal) ? 1 : /heading2/i.test(styleVal) ? 2 : 0
+          });
+        } else {
+          paragraphs.push({ text: '', heading: 0 });
+        }
+      });
+    } else if (nameLower.endsWith('.html') || nameLower.endsWith('.htm')) {
+      const rawHtml = await file.text();
+      const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+      doc.querySelectorAll('script, style').forEach((n) => n.remove());
+      const blocks = Array.from(doc.body?.querySelectorAll('h1,h2,h3,p,li,tr') || []);
+      if (blocks.length > 0) {
+        blocks.forEach((el) => {
+          const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!txt) return;
+          const tag = el.tagName.toLowerCase();
+          paragraphs.push({ text: txt, heading: tag === 'h1' ? 1 : tag === 'h2' || tag === 'h3' ? 2 : 0 });
+        });
+      } else {
+        const plain = (doc.body?.textContent || '').trim();
+        plain.split(/\r?\n/).forEach((l) => paragraphs.push({ text: l, heading: 0 }));
+      }
+    } else {
+      const txt = await file.text();
+      txt.split(/\r?\n/).forEach((l) => paragraphs.push({ text: l, heading: 0 }));
+    }
+
+    if (paragraphs.length === 0) throw new Error('No readable text content found in this file.');
+
+    const pdfDoc = await PDFDocument.create();
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const [pageW, pageH] = opts.pageSize === 'letter' ? [612, 792] : [595.28, 841.89];
+    const margin = 52;
+    const maxW = pageW - margin * 2;
+    let page = pdfDoc.addPage([pageW, pageH]);
+    let y = pageH - margin;
+
+    const wrap = (txt, fnt, sz) => {
+      const clean = safeWinAnsi(txt);
+      const words = clean.split(/\s+/);
+      const lines = [];
+      let cur = '';
+      for (const w of words) {
+        const cand = cur ? `${cur} ${w}` : w;
+        if (fnt.widthOfTextAtSize(cand, sz) <= maxW) {
+          cur = cand;
+        } else {
+          if (cur) lines.push(cur);
+          cur = w;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines.length ? lines : [''];
+    };
+
+    for (let i = 0; i < paragraphs.length; i++) {
+      const item = paragraphs[i];
+      if (!item.text) {
+        y -= 10;
+        continue;
+      }
+      const fnt = item.heading > 0 ? fontBold : fontRegular;
+      const sz = item.heading === 1 ? 18 : item.heading === 2 ? 14 : 11;
+      const lh = item.heading === 1 ? 24 : item.heading === 2 ? 19 : 16;
+      const lines = wrap(item.text, fnt, sz);
+      for (const line of lines) {
+        if (y - lh < margin) {
+          page = pdfDoc.addPage([pageW, pageH]);
+          y = pageH - margin;
+        }
+        page.drawText(line, { x: margin, y, size: sz, font: fnt, color: rgb(0.1, 0.14, 0.22) });
+        y -= lh;
+      }
+      if (item.heading > 0) y -= 4;
+      if (onProgress && i % 15 === 0) onProgress(i + 1, paragraphs.length);
+    }
+
+    if (onProgress) onProgress(paragraphs.length, paragraphs.length);
+    const outBytes = await pdfDoc.save();
+    const baseName = (file.name || 'document').replace(/\.[^/.]+$/, '');
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${baseName}.pdf`,
+      size: outBytes.byteLength
+    };
+  }
+
   global.PdfTools = {
     formatBytes,
     parsePageRanges,
@@ -652,6 +1026,10 @@
     signPdf,
     addPageNumbers,
     inspectPdfMetadata,
-    stripPdfMetadata
+    stripPdfMetadata,
+    pdfToDocx,
+    pdfToCsv,
+    pdfToTextOrHtml,
+    docxOrTextToPdf
   };
 })(window);

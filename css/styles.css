@@ -403,6 +403,40 @@ button {
   gap: 16px;
 }
 
+.tool-subsection {
+  margin-bottom: 32px;
+}
+
+.tool-subsection:last-child {
+  margin-bottom: 0;
+}
+
+.subsection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.subsection-head h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.subsection-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+  background: var(--surface-muted);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
 .tool-card {
   display: flex;
   align-items: flex-start;

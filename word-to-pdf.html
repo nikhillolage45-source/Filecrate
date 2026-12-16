@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Convert Word (.docx) to PDF Free (100% Private) — FileCrate</title>
+  <meta name="description" content="Turn .docx Word documents into clean formatted PDFs locally in your browser." />
+  <meta name="theme-color" content="#f8fafc" />
+  <link rel="canonical" href="https://nikhillolage45-source.github.io/Filecrate/word-to-pdf.html" />
+
+  <!-- Icons, PWA & Social Preview -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="FileCrate" />
+  <meta property="og:url" content="https://nikhillolage45-source.github.io/Filecrate/word-to-pdf.html" />
+  <meta property="og:title" content="Convert Word (.docx) to PDF Free (100% Private) — FileCrate" />
+  <meta property="og:description" content="Turn .docx Word documents into clean formatted PDFs locally in your browser." />
+  <meta property="og:image" content="https://nikhillolage45-source.github.io/Filecrate/assets/og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Client-Side PDF & Utility Libraries (100% Local Processing) -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
+
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="#home" class="brand" id="brand-link" aria-label="FileCrate Home">
+          <span class="brand-icon" aria-hidden="true">
+            <img src="assets/logo-icon.png" alt="" width="38" height="38" />
+          </span>
+          <span class="brand-name" id="brand-name">FileCrate</span>
+          <span class="brand-badge">100% Local</span>
+        </a>
+
+        <nav class="header-nav" aria-label="Primary">
+          <a href="#tools" class="nav-link">Tools</a>
+          <a href="#privacy" class="nav-link">Privacy</a>
+          <a href="#faq" class="nav-link">FAQ</a>
+          <button type="button" class="icon-btn" id="btn-theme-toggle" aria-label="Toggle dark mode" title="Toggle theme">
+            <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+            <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+          <a href="#support" class="btn btn-sm btn-support" id="header-support-btn" target="_blank" rel="noopener noreferrer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/>
+            </svg>
+            <span>Support</span>
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero Section (shown when on home view) -->
+      <section class="hero" id="hero-section">
+        <div class="container hero-inner">
+          <div class="privacy-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>Zero Server Uploads — Runs Offline in Your Browser</span>
+          </div>
+          <h1 class="hero-title">Clean, private file &amp; PDF tools.<br /><span class="hero-accent">Your files never leave your device.</span></h1>
+          <p class="hero-subtitle">
+            Merge, split, compress, sign, and convert PDFs &amp; images instantly on your own machine. No accounts, no file size paywalls, no cloud storage.
+          </p>
+        </div>
+      </section>
+
+      <!-- Tool Selector / Home Grid -->
+      <section class="tools-section" id="tools">
+        <div class="container">
+          <!-- Active Tool Workspace (mounts dynamically when a tool is selected) -->
+          <div id="workspace-host" class="workspace-host hidden" aria-live="polite"></div>
+
+          <!-- Tool Cards Grid -->
+          <div class="section-head tools-header-row" id="tools-grid-head">
+            <div>
+              <h2>Choose a tool</h2>
+              <p>Everything executes locally using WebAssembly &amp; JavaScript.</p>
+            </div>
+            <div class="tools-controls-bar">
+              <div class="tool-search-wrap">
+                <input type="search" id="tool-search-input" class="input tool-search-input" placeholder="Search 23 tools (e.g. word, csv, sign)..." aria-label="Search tools" />
+              </div>
+              <div class="category-tabs" role="tablist" aria-label="Filter tools by category">
+                <button type="button" class="category-tab active" data-category="all" role="tab" aria-selected="true">All Tools (23)</button>
+                <button type="button" class="category-tab" data-category="convert" role="tab" aria-selected="false">Convert PDF (6)</button>
+                <button type="button" class="category-tab" data-category="pdf-edit" role="tab" aria-selected="false">Edit PDF (7)</button>
+                <button type="button" class="category-tab" data-category="image" role="tab" aria-selected="false">Images (5)</button>
+                <button type="button" class="category-tab" data-category="utility" role="tab" aria-selected="false">Utilities (5)</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="tools-sections-host">
+            <!-- SUBSECTION 1: CONVERT PDF & DOCUMENTS -->
+            <div class="tool-subsection" data-subsection="convert">
+              <div class="subsection-head">
+                <h3>Convert PDF &amp; Documents</h3>
+                <span class="subsection-count">6 tools</span>
+              </div>
+              <div class="tools-grid">
+                <button type="button" class="tool-card" data-tool="pdf-to-word" data-category="convert">
+                  <div class="tool-icon icon-blue" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h6"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>PDF → Word (.docx)</h3>
+                    <p>Convert text-based PDFs into editable Word documents locally.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="word-to-pdf" data-category="convert">
+                  <div class="tool-icon icon-indigo" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Word (.docx) → PDF</h3>
+                    <p>Turn .docx files into clean, formatted PDFs in your browser.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="pdf-to-csv" data-category="convert">
+                  <div class="tool-icon icon-emerald" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>PDF → Excel / CSV</h3>
+                    <p>Extract PDF tables &amp; rows into Excel-ready .csv spreadsheets.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="pdf-to-text" data-category="convert">
+                  <div class="tool-icon icon-teal" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>PDF → Text / MD / HTML</h3>
+                    <p>Extract clean TXT, Markdown (.md), or webpage HTML from PDFs.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="img-to-pdf" data-category="convert">
+                  <div class="tool-icon icon-rose" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Images → PDF</h3>
+                    <p>Drag &amp; drop PNG, JPG, or WebP images into a clean PDF.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="pdf-to-img" data-category="convert">
+                  <div class="tool-icon icon-cyan" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>PDF → Images</h3>
+                    <p>Export PDF pages as crisp PNG or JPG images (or ZIP).</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SUBSECTION 2: EDIT & ORGANIZE PDF -->
+            <div class="tool-subsection" data-subsection="pdf-edit">
+              <div class="subsection-head">
+                <h3>Edit &amp; Organize PDF</h3>
+                <span class="subsection-count">7 tools</span>
+              </div>
+              <div class="tools-grid">
+                <button type="button" class="tool-card" data-tool="merge" data-category="pdf-edit">
+                  <div class="tool-icon icon-blue" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Merge PDF</h3>
+                    <p>Combine multiple PDFs in the exact order you want.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="split" data-category="pdf-edit">
+                  <div class="tool-icon icon-purple" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Split &amp; Organize</h3>
+                    <p>Reorder, extract ranges, rotate, delete, or split pages to ZIP.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="compress" data-category="pdf-edit">
+                  <div class="tool-icon icon-emerald" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Compress PDF</h3>
+                    <p>Shrink heavy scanned PDFs with adjustable quality presets.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="sign" data-category="pdf-edit">
+                  <div class="tool-icon icon-indigo" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Sign PDF</h3>
+                    <p>Draw, type, or upload a signature and place it on any page.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="watermark" data-category="pdf-edit">
+                  <div class="tool-icon icon-amber" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Watermark PDF</h3>
+                    <p>Stamp custom text, opacity, and angle across every page.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="page-numbers" data-category="pdf-edit">
+                  <div class="tool-icon icon-teal" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Page Numbers</h3>
+                    <p>Add clean page numbering and formatting to every page.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="strip-metadata" data-category="pdf-edit">
+                  <div class="tool-icon icon-slate" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Strip Metadata</h3>
+                    <p>Inspect and remove hidden author, software, and date tags.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SUBSECTION 3: IMAGE & PHOTO TOOLS -->
+            <div class="tool-subsection" data-subsection="image">
+              <div class="subsection-head">
+                <h3>Image &amp; Photo Tools</h3>
+                <span class="subsection-count">5 tools</span>
+              </div>
+              <div class="tools-grid">
+                <button type="button" class="tool-card" data-tool="img-enhance" data-category="image">
+                  <div class="tool-icon icon-amber" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Clear Text &amp; Document</h3>
+                    <p>Sharpen blurry text photos, remove shadows, and clean scans.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="img-compress" data-category="image">
+                  <div class="tool-icon icon-emerald" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Image Compressor (KB)</h3>
+                    <p>Shrink JPG or WebP photos under an exact KB target size.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="img-convert" data-category="image">
+                  <div class="tool-icon icon-blue" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Convert &amp; Resize Images</h3>
+                    <p>Batch convert PNG, JPG, and WebP or resize dimensions.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="img-crop" data-category="image">
+                  <div class="tool-icon icon-purple" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Passport &amp; Photo Cropper</h3>
+                    <p>Crop to 1:1, Passport, or 16:9 ratios, rotate, and flip photos.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="img-exif" data-category="image">
+                  <div class="tool-icon icon-rose" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><line x1="9" y1="7" x2="15" y2="13"/><line x1="15" y1="7" x2="9" y2="13"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Remove Photo EXIF</h3>
+                    <p>Inspect and strip hidden GPS, camera, and date metadata.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SUBSECTION 4: EVERYDAY FILE UTILITIES -->
+            <div class="tool-subsection" data-subsection="utility">
+              <div class="subsection-head">
+                <h3>Everyday File Utilities</h3>
+                <span class="subsection-count">5 tools</span>
+              </div>
+              <div class="tools-grid">
+                <button type="button" class="tool-card" data-tool="zip-tool" data-category="utility">
+                  <div class="tool-icon icon-amber" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>ZIP Creator &amp; Extractor</h3>
+                    <p>Bundle files into a .zip or inspect and extract archives locally.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="qr-generator" data-category="utility">
+                  <div class="tool-icon icon-indigo" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><line x1="18" y1="14" x2="21" y2="14"/><line x1="14" y1="20" x2="21" y2="20"/><line x1="21" y1="17" x2="21" y2="21"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>QR Code Generator</h3>
+                    <p>Create offline PNG/SVG QR codes for links, Wi-Fi, or text.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="data-converter" data-category="utility">
+                  <div class="tool-icon icon-teal" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>CSV ↔ JSON &amp; Markdown</h3>
+                    <p>Convert CSV/JSON data or render Markdown notes to clean PDF.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="hash-checker" data-category="utility">
+                  <div class="tool-icon icon-slate" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>SHA-256 File Checker</h3>
+                    <p>Compute SHA-256/512 checksums and verify file integrity.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <button type="button" class="tool-card" data-tool="text-tools" data-category="utility">
+                  <div class="tool-icon icon-cyan" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Text Diff, Counter &amp; Base64</h3>
+                    <p>Compare text lines, count words/cases, or encode Base64.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <p id="tools-empty-state" class="file-sub hidden" style="text-align:center; padding:24px 0;">No matching tools found. Try clearing your search.</p>
+        </div>
+      </section>
+
+      <!-- Privacy Guarantee Section -->
+      <section class="info-section" id="privacy">
+        <div class="container">
+          <div class="trust-banner">
+            <div class="trust-copy">
+              <span class="eyebrow">How Privacy Works</span>
+              <h2>Verifiably offline processing</h2>
+              <p>
+                Most free PDF websites upload your tax forms, contracts, and IDs to remote servers.
+                <strong id="privacy-brand-inline">FileCrate</strong> runs entirely inside your browser tab. Disconnect your Wi-Fi or open DevTools → Network while processing a file—you will see <strong>0 bytes uploaded</strong>.
+              </p>
+              <p class="local-counter-line" id="privacy-counter-banner">
+                Your session stats: <strong>0 files</strong> processed privately on this device.
+              </p>
+            </div>
+            <div class="trust-stats">
+              <div class="stat-box">
+                <span class="stat-value">0 KB</span>
+                <span class="stat-label">Sent to any server</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-value">0</span>
+                <span class="stat-label">Signups required</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-value">100%</span>
+                <span class="stat-label">Client-side memory</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Recommended / Partner Tools Slot (Configured via js/config.js) -->
+      <section class="partners-section hidden" id="partners-section">
+        <div class="container">
+          <div class="section-head compact">
+            <h2>Recommended Productivity &amp; Privacy Tools</h2>
+            <p class="disclosure-note">Partner recommendations that help keep this toolkit 100% free.</p>
+          </div>
+          <div class="partners-grid" id="partners-grid"></div>
+        </div>
+      </section>
+
+      <!-- FAQ Section -->
+      <section class="faq-section" id="faq">
+        <div class="container">
+          <div class="section-head">
+            <h2>Frequently Asked Questions</h2>
+          </div>
+          <div class="faq-grid">
+            <details class="faq-item" open>
+              <summary>Are my PDF files really never uploaded?</summary>
+              <p>Yes. Every tool uses JavaScript (<code>pdf-lib</code> and <code>PDF.js</code>) directly inside your browser. Your documents stay in your device's local RAM and disappear as soon as you close the tab.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Is there a file size or daily usage limit?</summary>
+              <p>No artificial limits. Performance only depends on your device's memory, so standard documents up to tens of megabytes process in seconds.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How does Compress PDF work locally?</summary>
+              <p>It re-renders each page at a selectable resolution and JPEG quality inside your browser, which dramatically shrinks scanned or photo-heavy PDFs. If a PDF is already smaller than the compressed version, we warn you so you keep the best file.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How can this site stay completely free?</summary>
+              <p>Because there are no backend PDF servers to pay for, hosting costs are near zero. Voluntary tips via Ko-fi / Buy Me a Coffee and optional partner recommendations keep the project running.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-left">
+          <strong id="footer-brand">FileCrate</strong>
+          <span>— Private, zero-upload browser file toolkit.</span>
+        </div>
+        <div class="footer-links">
+          <button type="button" class="text-link" id="btn-open-privacy">Privacy Policy</button>
+          <button type="button" class="text-link" id="btn-open-terms">Terms</button>
+          <a href="#support" class="text-link" id="footer-support-link" target="_blank" rel="noopener noreferrer">Buy Me a Coffee</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Legal / Info Modal -->
+    <div class="modal-backdrop hidden" id="legal-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="modal-title">Privacy Policy</h3>
+          <button type="button" class="icon-btn" id="btn-close-modal" aria-label="Close modal">✕</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js" defer></script>
+  <script src="js/pdf-tools.js" defer></script>
+  <script src="js/image-tools.js" defer></script>
+  <script src="js/utility-tools.js" defer></script>
+  <script src="js/doc-converters.js" defer></script>
+  <script>window.INITIAL_TOOL = "word-to-pdf";</script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

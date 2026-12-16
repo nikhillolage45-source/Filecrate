@@ -144,6 +144,34 @@
       subtitle: 'Sharpen soft/blurry text photos, remove shadows, and clean scans locally.',
       accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp',
       multiple: false
+    },
+    'pdf-to-word': {
+      id: 'pdf-to-word',
+      title: 'PDF → Word (.docx)',
+      subtitle: 'Convert text-based PDFs into editable Word (.docx) files locally.',
+      accept: 'application/pdf,.pdf',
+      multiple: false
+    },
+    'word-to-pdf': {
+      id: 'word-to-pdf',
+      title: 'Word (.docx) → PDF',
+      subtitle: 'Convert Word (.docx) documents into clean, shareable PDFs offline.',
+      accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      multiple: false
+    },
+    'pdf-to-csv': {
+      id: 'pdf-to-csv',
+      title: 'PDF → Excel / CSV',
+      subtitle: 'Extract PDF table rows and columns into an Excel-ready .csv file.',
+      accept: 'application/pdf,.pdf',
+      multiple: false
+    },
+    'pdf-to-text': {
+      id: 'pdf-to-text',
+      title: 'PDF → Text / Markdown / HTML',
+      subtitle: 'Extract clean plain text (.txt), Markdown (.md), or webpage (.html) from PDFs.',
+      accept: 'application/pdf,.pdf',
+      multiple: false
     }
   };
 
@@ -272,6 +300,14 @@
       upscale2x: true,
       format: 'image/png',
       showOriginal: false
+    },
+    docConvData: {
+      pdfToWordFile: null,
+      wordToPdfFile: null,
+      pdfToCsvFile: null,
+      csvGap: 14,
+      pdfToTextFile: null,
+      textFormat: 'txt'
     }
   };
 
@@ -573,6 +609,10 @@
     if (state.activeTool === 'hash-checker') bodyHtml = renderHashCheckerBody();
     if (state.activeTool === 'text-tools') bodyHtml = renderTextToolsBody();
     if (state.activeTool === 'img-enhance') bodyHtml = renderImgEnhanceBody();
+    if (state.activeTool === 'pdf-to-word') bodyHtml = renderPdfToWordBody();
+    if (state.activeTool === 'word-to-pdf') bodyHtml = renderWordToPdfBody();
+    if (state.activeTool === 'pdf-to-csv') bodyHtml = renderPdfToCsvBody();
+    if (state.activeTool === 'pdf-to-text') bodyHtml = renderPdfToTextBody();
 
     const statusHtml = state.error
       ? `<div class="status-box error">${escapeHtml(state.error)}</div>`
@@ -2308,6 +2348,160 @@
   }
 
   /* ========================================================================
+     20. UNIVERSAL DOCUMENT <-> PDF CONVERTER UIs
+     ======================================================================== */
+  function renderPdfToWordBody() {
+    const f = state.docConvData.pdfToWordFile;
+    if (!f) {
+      return renderDropzoneHtml({
+        id: 'dz-p2w',
+        title: 'Drop a PDF to convert to Word (.docx)',
+        subtitle: 'Extracts text, headings, and page breaks into an editable .docx file locally.',
+        accept: TOOLS_META['pdf-to-word'].accept,
+        multiple: false,
+        buttonText: 'Choose PDF'
+      });
+    }
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">PDF</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(f.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-p2w-reset">Change File</button>
+        </div>
+      </div>
+      <div class="controls-panel">
+        <p class="file-sub" style="margin:0 0 14px;">Best for text-based PDFs (reports, letters, contracts). Preserves paragraphs and headings in reading order.</p>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-p2w" ${state.busy ? 'disabled' : ''}>
+          Convert PDF to Word (.docx)
+        </button>
+      </div>
+    `;
+  }
+
+  function renderWordToPdfBody() {
+    const f = state.docConvData.wordToPdfFile;
+    if (!f) {
+      return renderDropzoneHtml({
+        id: 'dz-w2p',
+        title: 'Drop a Word (.docx) file to convert to PDF',
+        subtitle: 'Converts paragraphs and headings cleanly into an A4 PDF in your browser.',
+        accept: TOOLS_META['word-to-pdf'].accept,
+        multiple: false,
+        buttonText: 'Choose .docx File'
+      });
+    }
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">DOCX</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(f.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-w2p-reset">Change File</button>
+        </div>
+      </div>
+      <div class="controls-panel">
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-w2p" ${state.busy ? 'disabled' : ''}>
+          Convert Word to PDF
+        </button>
+      </div>
+    `;
+  }
+
+  function renderPdfToCsvBody() {
+    const dc = state.docConvData;
+    const f = dc.pdfToCsvFile;
+    if (!f) {
+      return renderDropzoneHtml({
+        id: 'dz-p2csv',
+        title: 'Drop a PDF to extract tables into Excel / CSV',
+        subtitle: 'Detects column gaps and exports rows as a .csv file ready for Excel & Sheets.',
+        accept: TOOLS_META['pdf-to-csv'].accept,
+        multiple: false,
+        buttonText: 'Choose PDF'
+      });
+    }
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">PDF</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(f.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-p2csv-reset">Change File</button>
+        </div>
+      </div>
+      <div class="controls-panel">
+        <div class="field-group" style="max-width:300px;">
+          <label for="p2csv-gap">Column Split Sensitivity (pt gap)</label>
+          <select id="p2csv-gap" class="select">
+            <option value="10" ${Number(dc.csvGap) === 10 ? 'selected' : ''}>Tight (10 pt — closely spaced columns)</option>
+            <option value="14" ${Number(dc.csvGap) === 14 ? 'selected' : ''}>Standard (14 pt — recommended)</option>
+            <option value="24" ${Number(dc.csvGap) === 24 ? 'selected' : ''}>Wide (24 pt — wide tables only)</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-p2csv" ${state.busy ? 'disabled' : ''}>
+          Extract to Excel / CSV
+        </button>
+      </div>
+    `;
+  }
+
+  function renderPdfToTextBody() {
+    const dc = state.docConvData;
+    const f = dc.pdfToTextFile;
+    if (!f) {
+      return renderDropzoneHtml({
+        id: 'dz-p2txt',
+        title: 'Drop a PDF to convert to Text, Markdown, or HTML',
+        subtitle: 'Choose .txt, .md (auto-headings), or standalone .html output locally.',
+        accept: TOOLS_META['pdf-to-text'].accept,
+        multiple: false,
+        buttonText: 'Choose PDF'
+      });
+    }
+    return `
+      <div class="file-list">
+        <div class="file-row">
+          <div class="file-meta">
+            <span class="file-index">PDF</span>
+            <div style="min-width:0;">
+              <div class="file-name">${escapeHtml(f.name)}</div>
+              <div class="file-sub">${escapeHtml(window.PdfTools.formatBytes(f.size))}</div>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" id="btn-p2txt-reset">Change File</button>
+        </div>
+      </div>
+      <div class="controls-panel">
+        <div class="field-group" style="max-width:320px;">
+          <label for="p2txt-format">Output Format</label>
+          <select id="p2txt-format" class="select">
+            <option value="txt" ${dc.textFormat === 'txt' ? 'selected' : ''}>Plain Text (.txt)</option>
+            <option value="md" ${dc.textFormat === 'md' ? 'selected' : ''}>Markdown (.md with headings)</option>
+            <option value="html" ${dc.textFormat === 'html' ? 'selected' : ''}>Webpage HTML (.html)</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-run-p2txt" ${state.busy ? 'disabled' : ''}>
+          Convert PDF
+        </button>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
      EVENT WIRING FOR ACTIVE TOOL WORKSPACE
      ======================================================================== */
   async function runTask(progressInit, workerFn) {
@@ -3685,6 +3879,83 @@
         window.ImageTools.enhanceTextImage(ie.file, ie, onProg)
       );
     });
+
+    // 20. UNIVERSAL DOCUMENT CONVERTER EVENTS
+    bindDropzone('dz-p2w', (files) => {
+      if (!files[0]) return;
+      state.docConvData.pdfToWordFile = files[0];
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-p2w-reset')?.addEventListener('click', () => {
+      state.docConvData.pdfToWordFile = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-run-p2w')?.addEventListener('click', () => {
+      runTask('Converting PDF to Word (.docx) locally...', (onProg) =>
+        window.DocConverters.pdfToDocx(state.docConvData.pdfToWordFile, onProg)
+      );
+    });
+
+    bindDropzone('dz-w2p', (files) => {
+      if (!files[0]) return;
+      state.docConvData.wordToPdfFile = files[0];
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-w2p-reset')?.addEventListener('click', () => {
+      state.docConvData.wordToPdfFile = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-run-w2p')?.addEventListener('click', () => {
+      runTask('Converting Word (.docx) to PDF locally...', (onProg) =>
+        window.DocConverters.docxToPdf(state.docConvData.wordToPdfFile, onProg)
+      );
+    });
+
+    bindDropzone('dz-p2csv', (files) => {
+      if (!files[0]) return;
+      state.docConvData.pdfToCsvFile = files[0];
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-p2csv-reset')?.addEventListener('click', () => {
+      state.docConvData.pdfToCsvFile = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('p2csv-gap')?.addEventListener('change', (e) => {
+      state.docConvData.csvGap = Number(e.target.value) || 14;
+    });
+    document.getElementById('btn-run-p2csv')?.addEventListener('click', () => {
+      const dc = state.docConvData;
+      runTask('Extracting PDF rows to CSV locally...', (onProg) =>
+        window.DocConverters.pdfToCsv(dc.pdfToCsvFile, { columnGap: dc.csvGap }, onProg)
+      );
+    });
+
+    bindDropzone('dz-p2txt', (files) => {
+      if (!files[0]) return;
+      state.docConvData.pdfToTextFile = files[0];
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-p2txt-reset')?.addEventListener('click', () => {
+      state.docConvData.pdfToTextFile = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('p2txt-format')?.addEventListener('change', (e) => {
+      state.docConvData.textFormat = e.target.value;
+    });
+    document.getElementById('btn-run-p2txt')?.addEventListener('click', () => {
+      const dc = state.docConvData;
+      runTask(`Converting PDF to .${dc.textFormat} locally...`, (onProg) =>
+        window.DocConverters.pdfToTextFormat(dc.pdfToTextFile, dc.textFormat, onProg)
+      );
+    });
   }
 
   /* ========================================================================
@@ -3730,6 +4001,11 @@
       const visible = matchesCat && matchesSearch;
       card.classList.toggle('hidden', !visible);
       if (visible) visibleCount++;
+    });
+
+    document.querySelectorAll('.tool-subsection').forEach((sec) => {
+      const visibleInSection = sec.querySelectorAll('.tool-card:not(.hidden)').length;
+      sec.classList.toggle('hidden', visibleInSection === 0);
     });
 
     const empty = document.getElementById('tools-empty-state');

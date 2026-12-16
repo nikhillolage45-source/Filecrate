@@ -1,4 +1,4 @@
-const CACHE_NAME = 'filecrate-v4-network-first';
+const CACHE_NAME = 'filecrate-v5-network-first';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   './js/pdf-tools.js',
   './js/image-tools.js',
   './js/utility-tools.js',
+  './js/doc-converters.js',
   './js/app.js',
   './assets/logo-icon.png',
   './assets/favicon.png',
