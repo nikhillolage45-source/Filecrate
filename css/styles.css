@@ -476,6 +476,7 @@ button {
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
   color: var(--text);
+  cursor: pointer;
   transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -1485,6 +1486,91 @@ button {
 
 .modal-body p {
   margin: 0 0 12px;
+}
+
+/* ==========================================================================
+   Tool Guide / SEO Overview Section (Dedicated Tool Pages)
+   ========================================================================== */
+.seo-guide-section {
+  padding: 12px 0 34px;
+}
+
+.seo-guide-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 26px 28px;
+  box-shadow: var(--shadow-sm);
+}
+
+.seo-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--text-subtle);
+  margin-bottom: 10px;
+}
+
+.seo-breadcrumb a {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.seo-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.seo-guide-card h2 {
+  margin: 0 0 10px;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+
+.seo-guide-lead {
+  margin: 0 0 18px;
+  color: var(--text-muted);
+  font-size: 0.96rem;
+  max-width: 760px;
+}
+
+.seo-guide-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.seo-steps,
+.seo-highlights {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+}
+
+.seo-steps h3,
+.seo-highlights h3 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.seo-steps ol,
+.seo-highlights ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .seo-guide-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ==========================================================================

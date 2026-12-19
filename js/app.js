@@ -4332,7 +4332,9 @@
     });
 
     document.querySelectorAll('.tool-card[data-tool]').forEach((card) => {
-      card.addEventListener('click', () => {
+      card.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
         selectTool(card.getAttribute('data-tool'));
       });
     });
