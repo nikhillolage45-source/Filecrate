@@ -207,6 +207,20 @@
       subtitle: 'Flatten interactive forms and embed PDF/A-1b XMP & Marked metadata for archiving.',
       accept: 'application/pdf,.pdf',
       multiple: false
+    },
+    'exam-photo': {
+      id: 'exam-photo',
+      title: 'Exam & Visa Photo Maker',
+      subtitle: 'One-click Passport, US Visa & UPSC/SSC sizing with Name/Date strip & exact KB limit.',
+      accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp',
+      multiple: false
+    },
+    redact: {
+      id: 'redact',
+      title: 'Redact PDF (Permanent Blackout)',
+      subtitle: 'Draw boxes over confidential text/IDs and flatten pages so hidden text cannot be copied.',
+      accept: 'application/pdf,.pdf',
+      multiple: false
     }
   };
 
@@ -349,6 +363,30 @@
       htmlTitle: 'webpage-document',
       pdfToPptxFile: null,
       pdfToPdfaFile: null
+    },
+    examPhotoData: {
+      file: null,
+      imgEl: null,
+      preset: 'passport-in',
+      width: 413,
+      height: 531,
+      targetKb: 50,
+      zoom: 1,
+      offsetX: 0,
+      offsetY: 0,
+      stampEnabled: false,
+      candidateName: '',
+      photoDate: '',
+      format: 'image/jpeg'
+    },
+    redactData: {
+      file: null,
+      bytes: null,
+      totalPages: 0,
+      currentPage: 1,
+      previewInfo: null,
+      boxesByPage: {},
+      color: '#000000'
     }
   };
 
@@ -548,6 +586,20 @@
             ☕ ${escapeHtml(CONFIG.supportLabel || 'Buy Me a Coffee')}
           </a>
         </div>
+        ${
+          CONFIG.partners?.enabled && CONFIG.partners?.byTool?.[state.activeTool]
+            ? `<div class="partner-inline-strip">
+                <span><strong>${escapeHtml(CONFIG.partners.byTool[state.activeTool].tag)}:</strong> ${escapeHtml(
+                CONFIG.partners.byTool[state.activeTool].text
+              )}</span>
+                <a class="btn btn-sm btn-secondary" href="${escapeHtml(
+                  CONFIG.partners.byTool[state.activeTool].url
+                )}" target="_blank" rel="noopener noreferrer sponsored">
+                  ${escapeHtml(CONFIG.partners.byTool[state.activeTool].cta)}
+                </a>
+              </div>`
+            : ''
+        }
       </div>
     `;
   }
@@ -659,6 +711,8 @@
     if (state.activeTool === 'html-to-pdf') bodyHtml = renderHtmlToPdfBody();
     if (state.activeTool === 'pdf-to-pptx') bodyHtml = renderPdfToPptxBody();
     if (state.activeTool === 'pdf-to-pdfa') bodyHtml = renderPdfToPdfaBody();
+    if (state.activeTool === 'exam-photo') bodyHtml = renderExamPhotoBody();
+    if (state.activeTool === 'redact') bodyHtml = renderRedactBody();
 
     const statusHtml = state.error
       ? `<div class="status-box error">${escapeHtml(state.error)}</div>`
@@ -2708,6 +2762,239 @@
   }
 
   /* ========================================================================
+     29. EXAM & VISA PHOTO MAKER UI
+     ======================================================================== */
+  function renderExamPhotoBody() {
+    const ep = state.examPhotoData;
+    if (!ep.file) {
+      return renderDropzoneHtml({
+        id: 'dz-exam-photo',
+        title: 'Drop a portrait photo or signature scan',
+        subtitle: 'Auto-size for Passport, US Visa, UPSC/SSC, stamp Name & Date, and fit under KB limits.',
+        accept: TOOLS_META['exam-photo'].accept,
+        multiple: false,
+        buttonText: 'Choose Photo'
+      });
+    }
+
+    const presets = window.ImageTools.EXAM_PRESETS || {};
+    return `
+      <div class="thumb-toolbar">
+        <div>
+          <strong>${escapeHtml(ep.file.name)}</strong>
+          <span class="file-sub"> • ${ep.width}×${ep.height} px • Max ${ep.targetKb > 0 ? ep.targetKb + ' KB' : 'No KB cap'}</span>
+        </div>
+        <button type="button" class="mini-btn" id="btn-exam-reset">Change Photo</button>
+      </div>
+
+      <div class="tool-layout">
+        <div>
+          <div class="preview-stage">
+            <canvas id="exam-preview-canvas" class="exam-preview-canvas"></canvas>
+          </div>
+          <p class="file-sub" style="text-align:center; margin-top:8px;">Live preview (${ep.width}×${ep.height} px)</p>
+        </div>
+
+        <div class="controls-panel">
+          <div class="field-group">
+            <label for="exam-preset">Official Portal Preset</label>
+            <select id="exam-preset" class="select">
+              ${Object.entries(presets)
+                .map(
+                  ([k, p]) =>
+                    `<option value="${k}" ${ep.preset === k ? 'selected' : ''}>${escapeHtml(p.label)} (${p.width}×${p.height})</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+
+          <div class="field-group" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div>
+              <label for="exam-target-kb">Max File Size (KB)</label>
+              <select id="exam-target-kb" class="select">
+                <option value="20" ${ep.targetKb === 20 ? 'selected' : ''}>Under 20 KB</option>
+                <option value="30" ${ep.targetKb === 30 ? 'selected' : ''}>Under 30 KB</option>
+                <option value="40" ${ep.targetKb === 40 ? 'selected' : ''}>Under 40 KB</option>
+                <option value="50" ${ep.targetKb === 50 ? 'selected' : ''}>Under 50 KB</option>
+                <option value="100" ${ep.targetKb === 100 ? 'selected' : ''}>Under 100 KB</option>
+                <option value="200" ${ep.targetKb === 200 ? 'selected' : ''}>Under 200 KB</option>
+                <option value="0" ${ep.targetKb === 0 ? 'selected' : ''}>High Quality (No cap)</option>
+              </select>
+            </div>
+            <div>
+              <label for="exam-format">Output Format</label>
+              <select id="exam-format" class="select">
+                <option value="image/jpeg" ${ep.format === 'image/jpeg' ? 'selected' : ''}>JPG (.jpg)</option>
+                <option value="image/png" ${ep.format === 'image/png' ? 'selected' : ''}>PNG (.png)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="exam-zoom">Zoom (<span id="exam-zoom-val">${ep.zoom.toFixed(2)}x</span>)</label>
+            <input type="range" id="exam-zoom" min="1" max="2.5" step="0.05" value="${ep.zoom}" />
+          </div>
+
+          <div class="field-group" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div>
+              <label for="exam-pan-x">Pan Left / Right</label>
+              <input type="range" id="exam-pan-x" min="-1" max="1" step="0.05" value="${ep.offsetX}" />
+            </div>
+            <div>
+              <label for="exam-pan-y">Pan Up / Down</label>
+              <input type="range" id="exam-pan-y" min="-1" max="1" step="0.05" value="${ep.offsetY}" />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="checkbox-row">
+              <input type="checkbox" id="exam-stamp-toggle" ${ep.stampEnabled ? 'checked' : ''} />
+              <span>Add Name &amp; Date strip at bottom (Exam rules)</span>
+            </label>
+          </div>
+
+          <div id="exam-stamp-fields" class="${ep.stampEnabled ? '' : 'hidden'}" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+            <div>
+              <label for="exam-name">Candidate Name</label>
+              <input type="text" id="exam-name" class="input" placeholder="e.g. NIKHIL LOLAGE" value="${escapeHtml(ep.candidateName)}" maxlength="40" />
+            </div>
+            <div>
+              <label for="exam-date">Date of Photo</label>
+              <input type="text" id="exam-date" class="input" placeholder="DD-MM-YYYY" value="${escapeHtml(ep.photoDate)}" maxlength="20" />
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-lg" id="btn-run-exam-photo" ${state.busy ? 'disabled' : ''}>
+            Generate Ready Photo
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function paintExamPhotoPreview() {
+    const ep = state.examPhotoData;
+    const canvas = document.getElementById('exam-preview-canvas');
+    if (!canvas || !ep.imgEl || !window.ImageTools?.renderExamPhotoToCanvas) return;
+    const rendered = window.ImageTools.renderExamPhotoToCanvas(ep.imgEl, ep);
+    canvas.width = rendered.width;
+    canvas.height = rendered.height;
+    canvas.getContext('2d').drawImage(rendered, 0, 0);
+  }
+
+  /* ========================================================================
+     30. PERMANENT PDF REDACTOR UI
+     ======================================================================== */
+  function renderRedactBody() {
+    const rd = state.redactData;
+    if (!rd.file) {
+      return renderDropzoneHtml({
+        id: 'dz-redact',
+        title: 'Drop a PDF to permanently redact sensitive info',
+        subtitle: 'Drag boxes over Aadhaar/SSN, bank numbers, or addresses. Redacted pages are flattened so text cannot be copied.',
+        accept: TOOLS_META.redact.accept,
+        multiple: false,
+        buttonText: 'Choose PDF'
+      });
+    }
+
+    const totalBoxes = Object.values(rd.boxesByPage).reduce((acc, arr) => acc + (arr ? arr.length : 0), 0);
+    const pageBoxes = rd.boxesByPage[rd.currentPage] || [];
+
+    return `
+      <div class="thumb-toolbar">
+        <div>
+          <strong>${escapeHtml(rd.file.name)}</strong>
+          <span class="file-sub"> • ${rd.totalPages} page${rd.totalPages === 1 ? '' : 's'} • ${totalBoxes} blackout box${totalBoxes === 1 ? '' : 'es'} marked</span>
+        </div>
+        <button type="button" class="mini-btn" id="btn-redact-reset">Change File</button>
+      </div>
+
+      <div class="tool-layout">
+        <div>
+          <div class="page-nav-row">
+            <button type="button" class="mini-btn" id="btn-redact-prev" ${rd.currentPage <= 1 ? 'disabled' : ''}>← Prev</button>
+            <span>Page ${rd.currentPage} of ${rd.totalPages} (drag to draw blackout box)</span>
+            <button type="button" class="mini-btn" id="btn-redact-next" ${rd.currentPage >= rd.totalPages ? 'disabled' : ''}>Next →</button>
+          </div>
+          <div class="preview-stage">
+            <div class="redact-stage" id="redact-stage">
+              <canvas id="redact-preview-canvas"></canvas>
+              <div id="redact-boxes-layer"></div>
+              <div id="redact-draft-box" class="redact-box-draft hidden"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls-panel">
+          <h4>Redaction Controls</h4>
+          <p class="file-sub" style="margin:0 0 12px;">
+            Drag your mouse or finger across any text/number on the left page to draw a blackout box.
+          </p>
+
+          <div class="field-group">
+            <label for="redact-color">Redaction Box Color</label>
+            <select id="redact-color" class="select">
+              <option value="#000000" ${rd.color === '#000000' ? 'selected' : ''}>Solid Black (#000000)</option>
+              <option value="#ffffff" ${rd.color === '#ffffff' ? 'selected' : ''}>Solid White (#FFFFFF)</option>
+            </select>
+          </div>
+
+          <div style="display:flex; gap:8px; margin-bottom:14px;">
+            <button type="button" class="mini-btn" id="btn-redact-undo" ${pageBoxes.length === 0 ? 'disabled' : ''}>Undo Box</button>
+            <button type="button" class="mini-btn" id="btn-redact-clear-page" ${pageBoxes.length === 0 ? 'disabled' : ''}>Clear Page (${pageBoxes.length})</button>
+          </div>
+
+          <p class="file-sub" style="margin:0 0 14px;">
+            <strong>True Redaction:</strong> Pages with boxes are rasterized after blackout so hidden text cannot be copied or selected underneath. Untouched pages stay crisp vector PDF.
+          </p>
+
+          <button type="button" class="btn btn-primary btn-lg" id="btn-run-redact" ${state.busy || totalBoxes === 0 ? 'disabled' : ''}>
+            Blackout &amp; Download PDF (${totalBoxes})
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRedactOverlayBoxes() {
+    const rd = state.redactData;
+    const layer = document.getElementById('redact-boxes-layer');
+    if (!layer) return;
+    const boxes = rd.boxesByPage[rd.currentPage] || [];
+    layer.innerHTML = boxes
+      .map(
+        (b, idx) => `
+        <div class="redact-box-overlay" style="left:${b.x * 100}%; top:${b.y * 100}%; width:${b.w * 100}%; height:${b.h * 100}%; background:${escapeHtml(rd.color)};">
+          <button type="button" class="redact-box-del" data-del-box="${idx}" title="Remove box" aria-label="Remove redaction box">×</button>
+        </div>`
+      )
+      .join('');
+    layer.querySelectorAll('[data-del-box]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.getAttribute('data-del-box'));
+        const arr = rd.boxesByPage[rd.currentPage] || [];
+        arr.splice(idx, 1);
+        renderWorkspace();
+      });
+    });
+  }
+
+  async function paintRedactCanvas() {
+    const rd = state.redactData;
+    const canvas = document.getElementById('redact-preview-canvas');
+    if (!canvas || !rd.previewInfo) return;
+    const { page, viewport } = rd.previewInfo;
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    renderRedactOverlayBoxes();
+  }
+
+  /* ========================================================================
      EVENT WIRING FOR ACTIVE TOOL WORKSPACE
      ======================================================================== */
   async function runTask(progressInit, workerFn) {
@@ -4251,6 +4538,208 @@
         window.DocConverters.pdfToPdfA(state.docConvData.pdfToPdfaFile, onProg)
       );
     });
+
+    // 29. EXAM & VISA PHOTO MAKER EVENTS
+    bindDropzone('dz-exam-photo', async (files) => {
+      if (!files[0]) return;
+      try {
+        const img = await window.ImageTools.loadImageFromFile(files[0]);
+        state.examPhotoData.file = files[0];
+        state.examPhotoData.imgEl = img;
+        clearResult();
+        renderWorkspace();
+      } catch (err) {
+        state.error = err.message;
+        renderWorkspace();
+      }
+    });
+    document.getElementById('btn-exam-reset')?.addEventListener('click', () => {
+      state.examPhotoData.file = null;
+      state.examPhotoData.imgEl = null;
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('exam-preset')?.addEventListener('change', (e) => {
+      const key = e.target.value;
+      const p = window.ImageTools.EXAM_PRESETS?.[key];
+      state.examPhotoData.preset = key;
+      if (p) {
+        state.examPhotoData.width = p.width;
+        state.examPhotoData.height = p.height;
+        state.examPhotoData.targetKb = p.defaultKb;
+      }
+      renderWorkspace();
+    });
+    document.getElementById('exam-target-kb')?.addEventListener('change', (e) => {
+      state.examPhotoData.targetKb = Number(e.target.value);
+      renderWorkspace();
+    });
+    document.getElementById('exam-format')?.addEventListener('change', (e) => {
+      state.examPhotoData.format = e.target.value;
+    });
+    document.getElementById('exam-zoom')?.addEventListener('input', (e) => {
+      state.examPhotoData.zoom = Number(e.target.value);
+      const zv = document.getElementById('exam-zoom-val');
+      if (zv) zv.textContent = `${state.examPhotoData.zoom.toFixed(2)}x`;
+      paintExamPhotoPreview();
+    });
+    document.getElementById('exam-pan-x')?.addEventListener('input', (e) => {
+      state.examPhotoData.offsetX = Number(e.target.value);
+      paintExamPhotoPreview();
+    });
+    document.getElementById('exam-pan-y')?.addEventListener('input', (e) => {
+      state.examPhotoData.offsetY = Number(e.target.value);
+      paintExamPhotoPreview();
+    });
+    document.getElementById('exam-stamp-toggle')?.addEventListener('change', (e) => {
+      state.examPhotoData.stampEnabled = e.target.checked;
+      document.getElementById('exam-stamp-fields')?.classList.toggle('hidden', !e.target.checked);
+      paintExamPhotoPreview();
+    });
+    document.getElementById('exam-name')?.addEventListener('input', (e) => {
+      state.examPhotoData.candidateName = e.target.value;
+      paintExamPhotoPreview();
+    });
+    document.getElementById('exam-date')?.addEventListener('input', (e) => {
+      state.examPhotoData.photoDate = e.target.value;
+      paintExamPhotoPreview();
+    });
+    document.getElementById('btn-run-exam-photo')?.addEventListener('click', () => {
+      const ep = state.examPhotoData;
+      runTask('Generating Exam/Visa Photo locally...', (onProg) =>
+        window.ImageTools.createExamPhotoPack(ep.file, ep, onProg)
+      );
+    });
+    if (state.activeTool === 'exam-photo' && state.examPhotoData.imgEl) {
+      paintExamPhotoPreview();
+    }
+
+    // 30. PERMANENT PDF REDACTOR EVENTS
+    const loadRedactPreview = async (pageNum) => {
+      const rd = state.redactData;
+      rd.currentPage = pageNum;
+      rd.previewInfo = await window.PdfTools.renderSinglePagePreview(rd.bytes, pageNum, 560);
+      rd.totalPages = rd.previewInfo.totalPages;
+      renderWorkspace();
+    };
+    bindDropzone('dz-redact', async (files) => {
+      const f = files[0];
+      if (!f) return;
+      try {
+        clearResult();
+        const bytes = await f.arrayBuffer();
+        state.redactData.file = f;
+        state.redactData.bytes = bytes;
+        state.redactData.boxesByPage = {};
+        await loadRedactPreview(1);
+      } catch (err) {
+        state.error = err.message || 'Could not load PDF.';
+        renderWorkspace();
+      }
+    });
+    document.getElementById('btn-redact-reset')?.addEventListener('click', () => {
+      state.redactData.file = null;
+      state.redactData.bytes = null;
+      state.redactData.previewInfo = null;
+      state.redactData.boxesByPage = {};
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('btn-redact-prev')?.addEventListener('click', () => {
+      if (state.redactData.currentPage > 1) loadRedactPreview(state.redactData.currentPage - 1);
+    });
+    document.getElementById('btn-redact-next')?.addEventListener('click', () => {
+      if (state.redactData.currentPage < state.redactData.totalPages) loadRedactPreview(state.redactData.currentPage + 1);
+    });
+    document.getElementById('redact-color')?.addEventListener('change', (e) => {
+      state.redactData.color = e.target.value;
+      renderRedactOverlayBoxes();
+    });
+    document.getElementById('btn-redact-undo')?.addEventListener('click', () => {
+      const arr = state.redactData.boxesByPage[state.redactData.currentPage];
+      if (arr && arr.length) {
+        arr.pop();
+        renderWorkspace();
+      }
+    });
+    document.getElementById('btn-redact-clear-page')?.addEventListener('click', () => {
+      state.redactData.boxesByPage[state.redactData.currentPage] = [];
+      renderWorkspace();
+    });
+    document.getElementById('btn-run-redact')?.addEventListener('click', () => {
+      const rd = state.redactData;
+      runTask('Permanently flattening redacted pages...', (onProg) =>
+        window.PdfTools.redactPdf(rd.file, rd.boxesByPage, { color: rd.color }, onProg)
+      );
+    });
+
+    const redactStage = document.getElementById('redact-stage');
+    if (redactStage) {
+      let drawing = false;
+      let startX = 0;
+      let startY = 0;
+      const draft = document.getElementById('redact-draft-box');
+
+      redactStage.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('[data-del-box]')) return;
+        const rect = redactStage.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        drawing = true;
+        startX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        startY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        redactStage.setPointerCapture?.(e.pointerId);
+        if (draft) {
+          draft.classList.remove('hidden');
+          draft.style.left = `${startX * 100}%`;
+          draft.style.top = `${startY * 100}%`;
+          draft.style.width = '0%';
+          draft.style.height = '0%';
+        }
+      });
+
+      redactStage.addEventListener('pointermove', (e) => {
+        if (!drawing || !draft) return;
+        const rect = redactStage.getBoundingClientRect();
+        const curX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const curY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        const x = Math.min(startX, curX);
+        const y = Math.min(startY, curY);
+        const w = Math.abs(curX - startX);
+        const h = Math.abs(curY - startY);
+        draft.style.left = `${x * 100}%`;
+        draft.style.top = `${y * 100}%`;
+        draft.style.width = `${w * 100}%`;
+        draft.style.height = `${h * 100}%`;
+      });
+
+      const finishBox = (e) => {
+        if (!drawing) return;
+        drawing = false;
+        draft?.classList.add('hidden');
+        const rect = redactStage.getBoundingClientRect();
+        const curX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const curY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        const x = Math.min(startX, curX);
+        const y = Math.min(startY, curY);
+        const w = Math.abs(curX - startX);
+        const h = Math.abs(curY - startY);
+        if (w >= 0.015 && h >= 0.012) {
+          const p = state.redactData.currentPage;
+          if (!state.redactData.boxesByPage[p]) state.redactData.boxesByPage[p] = [];
+          state.redactData.boxesByPage[p].push({ x, y, w, h });
+          renderWorkspace();
+        }
+      };
+
+      redactStage.addEventListener('pointerup', finishBox);
+      redactStage.addEventListener('pointercancel', () => {
+        drawing = false;
+        draft?.classList.add('hidden');
+      });
+    }
+    if (state.activeTool === 'redact' && state.redactData.previewInfo) {
+      paintRedactCanvas();
+    }
   }
 
   /* ========================================================================

@@ -31,6 +31,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 
+
   <meta name="robots" content="index, follow" />
   <script type="application/ld+json">
   {
@@ -147,14 +148,14 @@
             </div>
             <div class="tools-controls-bar">
               <div class="tool-search-wrap">
-                <input type="search" id="tool-search-input" class="input tool-search-input" placeholder="Search 28 tools (e.g. pptx, excel, pdf/a)..." aria-label="Search tools" />
+                <input type="search" id="tool-search-input" class="input tool-search-input" placeholder="Search 30 tools (e.g. redact, exam photo, pptx)..." aria-label="Search tools" />
               </div>
               <div class="category-tabs" role="tablist" aria-label="Filter tools by category">
-                <button type="button" class="category-tab active" data-category="all" role="tab" aria-selected="true">All Tools (28)</button>
+                <button type="button" class="category-tab active" data-category="all" role="tab" aria-selected="true">All Tools (30)</button>
                 <button type="button" class="category-tab" data-category="to-pdf" role="tab" aria-selected="false">To PDF (5)</button>
                 <button type="button" class="category-tab" data-category="from-pdf" role="tab" aria-selected="false">From PDF (6)</button>
-                <button type="button" class="category-tab" data-category="pdf-edit" role="tab" aria-selected="false">Edit PDF (7)</button>
-                <button type="button" class="category-tab" data-category="image" role="tab" aria-selected="false">Images (5)</button>
+                <button type="button" class="category-tab" data-category="pdf-edit" role="tab" aria-selected="false">Edit PDF (8)</button>
+                <button type="button" class="category-tab" data-category="image" role="tab" aria-selected="false">Images (6)</button>
                 <button type="button" class="category-tab" data-category="utility" role="tab" aria-selected="false">Utilities (5)</button>
               </div>
             </div>
@@ -310,7 +311,7 @@
             <div class="tool-subsection" data-subsection="pdf-edit">
               <div class="subsection-head">
                 <h3>Edit &amp; Organize PDF</h3>
-                <span class="subsection-count">7 tools</span>
+                <span class="subsection-count">8 tools</span>
               </div>
               <div class="tools-grid">
                 <a href="merge-pdf.html" class="tool-card" data-tool="merge" data-category="pdf-edit">
@@ -389,6 +390,17 @@
                   </div>
                   <span class="tool-arrow" aria-hidden="true">→</span>
                 </a>
+
+                <a href="redact-pdf.html" class="tool-card" data-tool="redact" data-category="pdf-edit">
+                  <div class="tool-icon icon-rose" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="7" y1="10" x2="17" y2="10"/><line x1="7" y1="14" x2="13" y2="14"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Redact PDF</h3>
+                    <p>Permanently black out IDs, bank numbers, &amp; sensitive text.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </a>
               </div>
             </div>
 
@@ -396,7 +408,7 @@
             <div class="tool-subsection" data-subsection="image">
               <div class="subsection-head">
                 <h3>Image &amp; Photo Tools</h3>
-                <span class="subsection-count">5 tools</span>
+                <span class="subsection-count">6 tools</span>
               </div>
               <div class="tools-grid">
                 <a href="clear-text-image.html" class="tool-card" data-tool="img-enhance" data-category="image">
@@ -450,6 +462,17 @@
                   <div class="tool-card-body">
                     <h3>Remove Photo EXIF</h3>
                     <p>Inspect and strip hidden GPS, camera, and date metadata.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </a>
+
+                <a href="exam-photo-maker.html" class="tool-card" data-tool="exam-photo" data-category="image">
+                  <div class="tool-icon icon-indigo" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7 21v-1a5 5 0 0 1 10 0v1"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>Exam &amp; Visa Photo Maker</h3>
+                    <p>Passport/UPSC presets, Name+Date strip &amp; exact KB limit.</p>
                   </div>
                   <span class="tool-arrow" aria-hidden="true">→</span>
                 </a>

@@ -1011,6 +1011,77 @@ ${blocks.join('\n')}
     };
   }
 
+  /**
+   * 14. TRUE PERMANENT PDF REDACTOR
+   * Renders redacted pages onto high-DPI canvas, paints permanent opaque blackout boxes,
+   * and embeds rasterized pages so hidden text underneath cannot be copied or extracted.
+   * Untouched pages are copied losslessly.
+   */
+  async function redactPdf(file, redactionsByPage = {}, opts = {}, onProgress) {
+    ensurePdfJsWorker();
+    const { PDFDocument } = global.PDFLib;
+    const srcBytes = await readFileAsArrayBuffer(file);
+    const srcPdf = await PDFDocument.load(srcBytes);
+    const jsPdf = await global.pdfjsLib.getDocument({ data: srcBytes.slice(0) }).promise;
+    const outPdf = await PDFDocument.create();
+    const total = srcPdf.getPageCount();
+    const boxColor = opts.color || '#000000';
+
+    for (let p = 1; p <= total; p++) {
+      const boxes = Array.isArray(redactionsByPage[p]) ? redactionsByPage[p] : [];
+      if (boxes.length === 0) {
+        const [copied] = await outPdf.copyPages(srcPdf, [p - 1]);
+        outPdf.addPage(copied);
+      } else {
+        const page = await jsPdf.getPage(p);
+        const baseVp = page.getViewport({ scale: 1 });
+        const maxSide = Math.max(baseVp.width, baseVp.height);
+        const scale = Math.min(2.4, Math.max(1.5, 2200 / maxSide));
+        const vp = page.getViewport({ scale });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(vp.width));
+        canvas.height = Math.max(1, Math.round(vp.height));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+        ctx.fillStyle = boxColor;
+        for (const b of boxes) {
+          const rx = Math.max(0, b.x) * canvas.width;
+          const ry = Math.max(0, b.y) * canvas.height;
+          const rw = Math.max(1, b.w * canvas.width);
+          const rh = Math.max(1, b.h * canvas.height);
+          ctx.fillRect(rx, ry, rw, rh);
+        }
+
+        const pngBytes = await new Promise((resolve) =>
+          canvas.toBlob((blob) => blob.arrayBuffer().then(resolve), 'image/png')
+        );
+        const embedded = await outPdf.embedPng(pngBytes);
+        const newPage = outPdf.addPage([baseVp.width, baseVp.height]);
+        newPage.drawImage(embedded, { x: 0, y: 0, width: baseVp.width, height: baseVp.height });
+      }
+      if (onProgress) onProgress(p, total);
+    }
+
+    // Wipe document metadata so redacted PDFs don't leak author details either
+    outPdf.setTitle('');
+    outPdf.setAuthor('');
+    outPdf.setSubject('');
+    outPdf.setKeywords([]);
+    outPdf.setCreator('FileCrate Local Redactor');
+    outPdf.setProducer('FileCrate Local Redactor');
+
+    const outBytes = await outPdf.save();
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${stripPdfExt(file.name)}-redacted.pdf`,
+      size: outBytes.byteLength
+    };
+  }
+
   global.PdfTools = {
     formatBytes,
     parsePageRanges,
@@ -1030,6 +1101,7 @@ ${blocks.join('\n')}
     pdfToDocx,
     pdfToCsv,
     pdfToTextOrHtml,
-    docxOrTextToPdf
+    docxOrTextToPdf,
+    redactPdf
   };
 })(window);

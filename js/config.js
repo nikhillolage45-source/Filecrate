@@ -1,16 +1,16 @@
 /**
  * FileCrate Configuration & Monetization Settings
- * Edit this file to add your brand name, Ko-fi / Buy Me a Coffee URL,
+ * Edit this file to add your brand name, Ko-fi / Razorpay / Gumroad tip URL,
  * and optional affiliate/partner recommendations.
  */
 window.APP_CONFIG = {
   brandName: 'FileCrate',
 
-  // Paste your Ko-fi, Buy Me a Coffee, or GitHub Sponsors URL here:
+  // Paste your Ko-fi, Buy Me a Coffee, Razorpay Payment Page, or Gumroad URL here:
   supportUrl: 'https://ko-fi.com/',
   supportLabel: 'Buy Me a Coffee',
 
-  // Optional affiliate/partner cards (set enabled: true and add your affiliate URLs)
+  // Optional affiliate/partner cards (set enabled: true and add your real affiliate URLs)
   partners: {
     enabled: false,
     items: [
@@ -35,6 +35,39 @@ window.APP_CONFIG = {
         cta: 'Learn More →',
         url: 'https://example.com/?ref=filecrate'
       }
-    ]
+    ],
+    // Contextual recommendations shown right inside the download result banner per tool
+    byTool: {
+      sign: {
+        tag: 'Legally Binding e-Sign',
+        text: 'Need court-admissible audit trails & multi-party signing?',
+        cta: 'Try Recommended e-Sign →',
+        url: 'https://example.com/?ref=filecrate-sign'
+      },
+      redact: {
+        tag: 'Encrypted Vault',
+        text: 'Need zero-knowledge cloud backup for redacted legal files?',
+        cta: 'Explore Encrypted Drive →',
+        url: 'https://example.com/?ref=filecrate-redact'
+      },
+      'strip-metadata': {
+        tag: 'Privacy Essential',
+        text: 'Protect sensitive files on public Wi-Fi with a no-logs VPN.',
+        cta: 'Learn More →',
+        url: 'https://example.com/?ref=filecrate-privacy'
+      },
+      'img-exif': {
+        tag: 'Encrypted Photo Vault',
+        text: 'Back up private photos with end-to-end encryption.',
+        cta: 'Explore Storage →',
+        url: 'https://example.com/?ref=filecrate-exif'
+      },
+      'exam-photo': {
+        tag: 'Resume & Career Kit',
+        text: 'Applying for jobs or exams? Check ATS-friendly resume builders.',
+        cta: 'Explore Templates →',
+        url: 'https://example.com/?ref=filecrate-exam'
+      }
+    }
   }
 };

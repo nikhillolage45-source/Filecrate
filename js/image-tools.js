@@ -54,6 +54,29 @@
   }
 
   /**
+   * Shared binary search over quality on a single canvas to fit <= targetBytes
+   */
+  async function binarySearchCanvasBlob(canvas, mime, targetBytes, minQ = 0.08, maxQ = 0.94) {
+    if (mime === 'image/png') {
+      return await canvasToBlob(canvas, mime);
+    }
+    let low = minQ;
+    let high = maxQ;
+    let best = null;
+    for (let iter = 0; iter < 8; iter++) {
+      const mid = (low + high) / 2;
+      const blob = await canvasToBlob(canvas, mime, mid);
+      if (blob.size <= targetBytes) {
+        best = blob;
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+    return best || (await canvasToBlob(canvas, mime, minQ));
+  }
+
+  /**
    * 1. COMPRESS IMAGE TO TARGET KB
    */
   async function compressImageToTargetKb(file, opts = {}, onProgress) {
@@ -77,24 +100,7 @@
 
     for (let step = 0; step < 6; step++) {
       const canvas = drawToCanvas(img, w, h, mime === 'image/jpeg');
-      let low = 0.08;
-      let high = 0.94;
-      let stepBest = null;
-
-      for (let iter = 0; iter < 8; iter++) {
-        const mid = (low + high) / 2;
-        const blob = await canvasToBlob(canvas, mime, mid);
-        if (blob.size <= targetBytes) {
-          stepBest = blob;
-          low = mid;
-        } else {
-          high = mid;
-        }
-      }
-
-      if (!stepBest) {
-        stepBest = await canvasToBlob(canvas, mime, 0.08);
-      }
+      const stepBest = await binarySearchCanvasBlob(canvas, mime, targetBytes);
 
       bestBlob = stepBest;
       bestW = canvas.width;
@@ -608,6 +614,113 @@
     };
   }
 
+  /**
+   * 6. EXAM, VISA & PASSPORT PHOTO MAKER
+   */
+  const EXAM_PRESETS = {
+    'passport-in': { label: 'Passport / EU / India (35×45 mm)', width: 413, height: 531, defaultKb: 50 },
+    'us-visa': { label: 'US Visa / OCI Square (2×2 in)', width: 600, height: 600, defaultKb: 100 },
+    'ssc-upsc': { label: 'UPSC / SSC / Exam Photo', width: 350, height: 450, defaultKb: 40 },
+    'signature': { label: 'Exam Signature Strip', width: 360, height: 140, defaultKb: 20 }
+  };
+
+  function renderExamPhotoToCanvas(img, opts = {}) {
+    const preset = EXAM_PRESETS[opts.preset] || EXAM_PRESETS['passport-in'];
+    const W = Math.max(80, Math.min(2000, Math.round(Number(opts.width) || preset.width)));
+    const H = Math.max(60, Math.min(2000, Math.round(Number(opts.height) || preset.height)));
+    const zoom = Math.max(1, Math.min(3, Number(opts.zoom) || 1));
+    const offsetX = Math.max(-1, Math.min(1, Number(opts.offsetX) || 0));
+    const offsetY = Math.max(-1, Math.min(1, Number(opts.offsetY) || 0));
+    const nameText = (opts.candidateName || '').trim();
+    const dateText = (opts.photoDate || '').trim();
+    const hasStamp = Boolean(opts.stampEnabled) && (nameText.length > 0 || dateText.length > 0);
+    const stripH = hasStamp ? Math.max(38, Math.round(H * (nameText && dateText ? 0.18 : 0.12))) : 0;
+    const photoH = Math.max(40, H - stripH);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = opts.bgColor || '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    // Cover-fit image into (W x photoH) with zoom & pan
+    const srcW = img.naturalWidth || img.width;
+    const srcH = img.naturalHeight || img.height;
+    const baseScale = Math.max(W / srcW, photoH / srcH) * zoom;
+    const drawW = srcW * baseScale;
+    const drawH = srcH * baseScale;
+    const maxShiftX = Math.max(0, (drawW - W) / 2);
+    const maxShiftY = Math.max(0, (drawH - photoH) / 2);
+    const dx = (W - drawW) / 2 + offsetX * maxShiftX;
+    const dy = (photoH - drawH) / 2 + offsetY * maxShiftY;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, photoH);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, dx, dy, drawW, drawH);
+    ctx.restore();
+
+    if (hasStamp) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, photoH, W, stripH);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = Math.max(1, Math.round(W / 350));
+      ctx.beginPath();
+      ctx.moveTo(0, photoH + 0.5);
+      ctx.lineTo(W, photoH + 0.5);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const baseFont = Math.max(11, Math.round(stripH * (nameText && dateText ? 0.34 : 0.48)));
+      if (nameText && dateText) {
+        ctx.font = `700 ${baseFont}px Arial, sans-serif`;
+        ctx.fillText(nameText.toUpperCase(), W / 2, photoH + stripH * 0.34, W - 16);
+        ctx.font = `600 ${Math.max(10, Math.round(baseFont * 0.88))}px Arial, sans-serif`;
+        ctx.fillText(`DOP: ${dateText}`, W / 2, photoH + stripH * 0.72, W - 16);
+      } else {
+        const single = nameText ? nameText.toUpperCase() : `DOP: ${dateText}`;
+        ctx.font = `700 ${baseFont}px Arial, sans-serif`;
+        ctx.fillText(single, W / 2, photoH + stripH * 0.52, W - 16);
+      }
+    }
+
+    return canvas;
+  }
+
+  async function createExamPhotoPack(file, opts = {}, onProgress) {
+    const img = await loadImageFromFile(file);
+    if (onProgress) onProgress(1, 3);
+    const canvas = renderExamPhotoToCanvas(img, opts);
+    const mime = opts.format === 'image/png' ? 'image/png' : 'image/jpeg';
+    const targetKb = Number(opts.targetKb) || 0;
+
+    let blob;
+    if (targetKb > 0 && mime !== 'image/png') {
+      const targetBytes = Math.max(5, targetKb) * 1024;
+      blob = await binarySearchCanvasBlob(canvas, mime, targetBytes, 0.08, 0.95);
+    } else {
+      blob = await canvasToBlob(canvas, mime, mime === 'image/jpeg' ? 0.94 : undefined);
+    }
+    if (onProgress) onProgress(3, 3);
+
+    const presetSlug = (opts.preset || 'exam').replace(/[^a-z0-9-]/gi, '');
+    return {
+      blob,
+      filename: `${stripExt(file.name)}-${presetSlug}.${extForMime(mime)}`,
+      size: blob.size,
+      originalSize: file.size,
+      savedPercent: Math.round(((file.size - blob.size) / file.size) * 100),
+      width: canvas.width,
+      height: canvas.height
+    };
+  }
+
   global.ImageTools = {
     loadImageFromFile,
     compressImageToTargetKb,
@@ -616,6 +729,9 @@
     stripImageExif,
     cropAndTransformImage,
     renderEnhancedToCanvas,
-    enhanceTextImage
+    enhanceTextImage,
+    EXAM_PRESETS,
+    renderExamPhotoToCanvas,
+    createExamPhotoPack
   };
 })(window);
