@@ -7,7 +7,7 @@ window.APP_CONFIG = {
   brandName: 'FileCrate',
 
   // Paste your Ko-fi, Buy Me a Coffee, Razorpay Payment Page, or Gumroad URL here:
-  supportUrl: 'https://ko-fi.com/',
+  supportUrl: 'https://ko-fi.com/nikhillolage',
   supportLabel: 'Buy Me a Coffee',
 
   // Optional affiliate/partner cards (set enabled: true and add your real affiliate URLs)
