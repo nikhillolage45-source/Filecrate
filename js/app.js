@@ -221,6 +221,13 @@
       subtitle: 'Draw boxes over confidential text/IDs and flatten pages so hidden text cannot be copied.',
       accept: 'application/pdf,.pdf',
       multiple: false
+    },
+    'invoice-generator': {
+      id: 'invoice-generator',
+      title: 'Invoice & GST Receipt Generator',
+      subtitle: 'Create clean freelance, GST (CGST/SGST), or receipt PDFs offline with saved business info.',
+      accept: 'image/png,image/jpeg,.png,.jpg,.jpeg',
+      multiple: false
     }
   };
 
@@ -387,7 +394,39 @@
       previewInfo: null,
       boxesByPage: {},
       color: '#000000'
-    }
+    },
+    invoiceData: (() => {
+      const today = new Date().toISOString().slice(0, 10);
+      const due = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+      let saved = {};
+      try {
+        saved = JSON.parse(localStorage.getItem('filecrate_invoice_profile') || '{}');
+      } catch {
+        saved = {};
+      }
+      return {
+        docType: saved.docType || 'TAX INVOICE',
+        currency: saved.currency || 'INR',
+        invoiceNumber: 'INV-2026-001',
+        issueDate: today,
+        dueDate: due,
+        fromName: saved.fromName || '',
+        fromDetails: saved.fromDetails || '',
+        fromGstin: saved.fromGstin || '',
+        logoDataUrl: saved.logoDataUrl || '',
+        toName: '',
+        toDetails: '',
+        toGstin: '',
+        items: [
+          { description: 'Web Design & Development Services', qty: 1, rate: 5000 }
+        ],
+        discountPct: 0,
+        taxPct: saved.taxPct ?? 18,
+        splitGst: saved.splitGst !== undefined ? Boolean(saved.splitGst) : true,
+        notes: saved.notes || 'Payment via UPI / Bank Transfer within 14 days.\nThank you for your business!',
+        rememberProfile: true
+      };
+    })()
   };
 
   function escapeHtml(str) {
@@ -713,6 +752,7 @@
     if (state.activeTool === 'pdf-to-pdfa') bodyHtml = renderPdfToPdfaBody();
     if (state.activeTool === 'exam-photo') bodyHtml = renderExamPhotoBody();
     if (state.activeTool === 'redact') bodyHtml = renderRedactBody();
+    if (state.activeTool === 'invoice-generator') bodyHtml = renderInvoiceBody();
 
     const statusHtml = state.error
       ? `<div class="status-box error">${escapeHtml(state.error)}</div>`
@@ -2999,6 +3039,167 @@
   }
 
   /* ========================================================================
+     31. OFFLINE FREELANCE / GST INVOICE GENERATOR UI
+     ======================================================================== */
+  function computeInvoiceTotals(inv) {
+    const curSymbols = { INR: '₹', USD: '$', EUR: '€', GBP: '£' };
+    const sym = curSymbols[inv.currency] || '₹';
+    const subtotal = (inv.items || []).reduce(
+      (sum, it) => sum + Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.rate) || 0),
+      0
+    );
+    const discPct = Math.max(0, Math.min(100, Number(inv.discountPct) || 0));
+    const discAmt = subtotal * (discPct / 100);
+    const taxable = Math.max(0, subtotal - discAmt);
+    const taxPct = Math.max(0, Math.min(100, Number(inv.taxPct) || 0));
+    const taxAmt = taxable * (taxPct / 100);
+    const total = taxable + taxAmt;
+    const fmt = (n) => `${sym}${(Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return { subtotal, discPct, discAmt, taxPct, taxAmt, total, fmt };
+  }
+
+  function renderInvoiceBody() {
+    const inv = state.invoiceData;
+    const calc = computeInvoiceTotals(inv);
+    return `
+      <div class="invoice-grid-3">
+        <div class="field-group" style="margin:0;">
+          <label for="inv-doc-type">Document Type</label>
+          <select id="inv-doc-type" class="select">
+            <option value="TAX INVOICE" ${inv.docType === 'TAX INVOICE' ? 'selected' : ''}>Tax Invoice (GST)</option>
+            <option value="INVOICE" ${inv.docType === 'INVOICE' ? 'selected' : ''}>Standard Invoice</option>
+            <option value="RECEIPT" ${inv.docType === 'RECEIPT' ? 'selected' : ''}>Payment Receipt</option>
+            <option value="ESTIMATE" ${inv.docType === 'ESTIMATE' ? 'selected' : ''}>Quote / Estimate</option>
+          </select>
+        </div>
+        <div class="field-group" style="margin:0;">
+          <label for="inv-currency">Currency</label>
+          <select id="inv-currency" class="select">
+            <option value="INR" ${inv.currency === 'INR' ? 'selected' : ''}>INR (₹ / Rs.)</option>
+            <option value="USD" ${inv.currency === 'USD' ? 'selected' : ''}>USD ($)</option>
+            <option value="EUR" ${inv.currency === 'EUR' ? 'selected' : ''}>EUR (€)</option>
+            <option value="GBP" ${inv.currency === 'GBP' ? 'selected' : ''}>GBP (£)</option>
+          </select>
+        </div>
+        <div class="field-group" style="margin:0;">
+          <label for="inv-number">Invoice / Receipt #</label>
+          <input type="text" id="inv-number" class="input" value="${escapeHtml(inv.invoiceNumber)}" maxlength="40" />
+        </div>
+      </div>
+
+      <div class="invoice-grid-3">
+        <div class="field-group" style="margin:0;">
+          <label for="inv-issue-date">Issue Date</label>
+          <input type="date" id="inv-issue-date" class="input" value="${escapeHtml(inv.issueDate)}" />
+        </div>
+        <div class="field-group" style="margin:0;">
+          <label for="inv-due-date">Due Date (optional)</label>
+          <input type="date" id="inv-due-date" class="input" value="${escapeHtml(inv.dueDate)}" />
+        </div>
+        <div class="field-group" style="margin:0;">
+          <label for="inv-logo-input">Business Logo (PNG/JPG, optional)</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="file" id="inv-logo-input" class="input" accept="image/png,image/jpeg,.png,.jpg,.jpeg" />
+            ${inv.logoDataUrl ? `<button type="button" class="mini-btn" id="btn-inv-clear-logo">×</button>` : ''}
+          </div>
+        </div>
+      </div>
+
+      <div class="invoice-grid-2">
+        <div class="invoice-box">
+          <h4>From (Your Business / Name)</h4>
+          <div class="field-group">
+            <label for="inv-from-name">Business / Your Name</label>
+            <input type="text" id="inv-from-name" class="input" placeholder="e.g. Nikhil Digital Studio" value="${escapeHtml(inv.fromName)}" />
+          </div>
+          <div class="field-group">
+            <label for="inv-from-details">Address / Email / Phone</label>
+            <textarea id="inv-from-details" class="textarea" rows="3" placeholder="Pune, Maharashtra&#10;hello@example.com | +91 98XXXXXXXX">${escapeHtml(inv.fromDetails)}</textarea>
+          </div>
+          <div class="field-group" style="margin:0;">
+            <label for="inv-from-gstin">GSTIN / Tax ID (optional)</label>
+            <input type="text" id="inv-from-gstin" class="input" placeholder="e.g. 27ABCDE1234F1Z5" value="${escapeHtml(inv.fromGstin)}" />
+          </div>
+        </div>
+
+        <div class="invoice-box">
+          <h4>Bill To (Client)</h4>
+          <div class="field-group">
+            <label for="inv-to-name">Client Name / Company</label>
+            <input type="text" id="inv-to-name" class="input" placeholder="e.g. Acme Pvt Ltd" value="${escapeHtml(inv.toName)}" />
+          </div>
+          <div class="field-group">
+            <label for="inv-to-details">Client Address / Email</label>
+            <textarea id="inv-to-details" class="textarea" rows="3" placeholder="Client address, city, email">${escapeHtml(inv.toDetails)}</textarea>
+          </div>
+          <div class="field-group" style="margin:0;">
+            <label for="inv-to-gstin">Client GSTIN / Tax ID (optional)</label>
+            <input type="text" id="inv-to-gstin" class="input" placeholder="Optional client GSTIN" value="${escapeHtml(inv.toGstin)}" />
+          </div>
+        </div>
+      </div>
+
+      <div class="invoice-box" style="margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h4 style="margin:0;">Line Items</h4>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-inv-add-item">+ Add Item</button>
+        </div>
+        <div id="inv-items-list">
+          ${inv.items
+            .map(
+              (it, idx) => `
+            <div class="invoice-item-row" data-inv-row="${idx}">
+              <input type="text" class="input inv-item-desc" data-idx="${idx}" placeholder="Service or item description" value="${escapeHtml(it.description)}" />
+              <input type="number" class="input inv-item-qty" data-idx="${idx}" min="0" step="any" placeholder="Qty" value="${it.qty}" />
+              <input type="number" class="input inv-item-rate" data-idx="${idx}" min="0" step="any" placeholder="Rate" value="${it.rate}" />
+              <button type="button" class="mini-btn btn-inv-del-item" data-idx="${idx}" title="Remove row" ${inv.items.length <= 1 ? 'disabled' : ''}>×</button>
+            </div>`
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="invoice-grid-2" style="align-items:start;">
+        <div class="invoice-box">
+          <h4>Taxes, Notes &amp; Payment Info</h4>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div>
+              <label for="inv-tax-pct">Tax / GST (%)</label>
+              <input type="number" id="inv-tax-pct" class="input" min="0" max="100" step="any" value="${inv.taxPct}" />
+            </div>
+            <div>
+              <label for="inv-disc-pct">Discount (%)</label>
+              <input type="number" id="inv-disc-pct" class="input" min="0" max="100" step="any" value="${inv.discountPct}" />
+            </div>
+          </div>
+          <label class="checkbox-row" style="margin-bottom:10px;">
+            <input type="checkbox" id="inv-split-gst" ${inv.splitGst ? 'checked' : ''} />
+            <span>Split GST into CGST + SGST (50% / 50%)</span>
+          </label>
+          <div class="field-group" style="margin-bottom:10px;">
+            <label for="inv-notes">Payment Instructions / UPI / Notes</label>
+            <textarea id="inv-notes" class="textarea" rows="3">${escapeHtml(inv.notes)}</textarea>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="inv-remember" ${inv.rememberProfile ? 'checked' : ''} />
+            <span>Remember my business details locally in browser</span>
+          </label>
+        </div>
+
+        <div class="invoice-summary-box" id="inv-live-summary">
+          <div class="invoice-summary-row"><span>Subtotal</span><strong id="inv-sum-sub">${escapeHtml(calc.fmt(calc.subtotal))}</strong></div>
+          <div class="invoice-summary-row ${calc.discPct > 0 ? '' : 'hidden'}" id="inv-sum-disc-row"><span>Discount (${calc.discPct}%)</span><span id="inv-sum-disc">-${escapeHtml(calc.fmt(calc.discAmt))}</span></div>
+          <div class="invoice-summary-row ${calc.taxPct > 0 ? '' : 'hidden'}" id="inv-sum-tax-row"><span id="inv-sum-tax-lbl">${inv.splitGst ? `CGST + SGST (${calc.taxPct}%)` : `Tax / GST (${calc.taxPct}%)`}</span><span id="inv-sum-tax">${escapeHtml(calc.fmt(calc.taxAmt))}</span></div>
+          <div class="invoice-summary-total"><span>Total</span><span id="inv-sum-total">${escapeHtml(calc.fmt(calc.total))}</span></div>
+          <button type="button" class="btn btn-primary btn-lg" id="btn-run-invoice" style="margin-top:10px;" ${state.busy ? 'disabled' : ''}>
+            Generate Invoice PDF
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
      EVENT WIRING FOR ACTIVE TOOL WORKSPACE
      ======================================================================== */
   async function runTask(progressInit, workerFn) {
@@ -4744,6 +4945,150 @@
     if (state.activeTool === 'redact' && state.redactData.previewInfo) {
       paintRedactCanvas();
     }
+
+    // 31. OFFLINE FREELANCE / GST INVOICE GENERATOR EVENTS
+    const saveInvoiceProfile = () => {
+      const inv = state.invoiceData;
+      if (!inv.rememberProfile) {
+        localStorage.removeItem('filecrate_invoice_profile');
+        return;
+      }
+      try {
+        localStorage.setItem(
+          'filecrate_invoice_profile',
+          JSON.stringify({
+            docType: inv.docType,
+            currency: inv.currency,
+            fromName: inv.fromName,
+            fromDetails: inv.fromDetails,
+            fromGstin: inv.fromGstin,
+            logoDataUrl: inv.logoDataUrl,
+            taxPct: inv.taxPct,
+            splitGst: inv.splitGst,
+            notes: inv.notes
+          })
+        );
+      } catch {
+        // Ignore storage quota errors cleanly
+      }
+    };
+    const refreshInvoiceTotalsUi = () => {
+      const inv = state.invoiceData;
+      const calc = computeInvoiceTotals(inv);
+      const subEl = document.getElementById('inv-sum-sub');
+      const discRow = document.getElementById('inv-sum-disc-row');
+      const discEl = document.getElementById('inv-sum-disc');
+      const taxRow = document.getElementById('inv-sum-tax-row');
+      const taxLbl = document.getElementById('inv-sum-tax-lbl');
+      const taxEl = document.getElementById('inv-sum-tax');
+      const totEl = document.getElementById('inv-sum-total');
+      if (subEl) subEl.textContent = calc.fmt(calc.subtotal);
+      if (discRow && discEl) {
+        discRow.classList.toggle('hidden', calc.discPct <= 0);
+        discRow.firstElementChild.textContent = `Discount (${calc.discPct}%)`;
+        discEl.textContent = `-${calc.fmt(calc.discAmt)}`;
+      }
+      if (taxRow && taxLbl && taxEl) {
+        taxRow.classList.toggle('hidden', calc.taxPct <= 0);
+        taxLbl.textContent = inv.splitGst ? `CGST + SGST (${calc.taxPct}%)` : `Tax / GST (${calc.taxPct}%)`;
+        taxEl.textContent = calc.fmt(calc.taxAmt);
+      }
+      if (totEl) totEl.textContent = calc.fmt(calc.total);
+    };
+
+    const bindInvField = (id, key, isNum = false) => {
+      document.getElementById(id)?.addEventListener('input', (e) => {
+        state.invoiceData[key] = isNum ? Number(e.target.value) || 0 : e.target.value;
+        saveInvoiceProfile();
+        if (isNum) refreshInvoiceTotalsUi();
+      });
+    };
+    document.getElementById('inv-doc-type')?.addEventListener('change', (e) => {
+      state.invoiceData.docType = e.target.value;
+      saveInvoiceProfile();
+    });
+    document.getElementById('inv-currency')?.addEventListener('change', (e) => {
+      state.invoiceData.currency = e.target.value;
+      saveInvoiceProfile();
+      refreshInvoiceTotalsUi();
+    });
+    bindInvField('inv-number', 'invoiceNumber');
+    bindInvField('inv-issue-date', 'issueDate');
+    bindInvField('inv-due-date', 'dueDate');
+    bindInvField('inv-from-name', 'fromName');
+    bindInvField('inv-from-details', 'fromDetails');
+    bindInvField('inv-from-gstin', 'fromGstin');
+    bindInvField('inv-to-name', 'toName');
+    bindInvField('inv-to-details', 'toDetails');
+    bindInvField('inv-to-gstin', 'toGstin');
+    bindInvField('inv-tax-pct', 'taxPct', true);
+    bindInvField('inv-disc-pct', 'discountPct', true);
+    bindInvField('inv-notes', 'notes');
+
+    document.getElementById('inv-split-gst')?.addEventListener('change', (e) => {
+      state.invoiceData.splitGst = e.target.checked;
+      saveInvoiceProfile();
+      refreshInvoiceTotalsUi();
+    });
+    document.getElementById('inv-remember')?.addEventListener('change', (e) => {
+      state.invoiceData.rememberProfile = e.target.checked;
+      saveInvoiceProfile();
+    });
+    document.getElementById('inv-logo-input')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.invoiceData.logoDataUrl = String(reader.result || '');
+        saveInvoiceProfile();
+        renderWorkspace();
+      };
+      reader.readAsDataURL(f);
+    });
+    document.getElementById('btn-inv-clear-logo')?.addEventListener('click', () => {
+      state.invoiceData.logoDataUrl = '';
+      saveInvoiceProfile();
+      renderWorkspace();
+    });
+    document.getElementById('btn-inv-add-item')?.addEventListener('click', () => {
+      state.invoiceData.items.push({ description: '', qty: 1, rate: 0 });
+      renderWorkspace();
+    });
+    document.querySelectorAll('.inv-item-desc').forEach((el) => {
+      el.addEventListener('input', (e) => {
+        const idx = Number(el.getAttribute('data-idx'));
+        if (state.invoiceData.items[idx]) state.invoiceData.items[idx].description = e.target.value;
+      });
+    });
+    document.querySelectorAll('.inv-item-qty').forEach((el) => {
+      el.addEventListener('input', (e) => {
+        const idx = Number(el.getAttribute('data-idx'));
+        if (state.invoiceData.items[idx]) state.invoiceData.items[idx].qty = Number(e.target.value) || 0;
+        refreshInvoiceTotalsUi();
+      });
+    });
+    document.querySelectorAll('.inv-item-rate').forEach((el) => {
+      el.addEventListener('input', (e) => {
+        const idx = Number(el.getAttribute('data-idx'));
+        if (state.invoiceData.items[idx]) state.invoiceData.items[idx].rate = Number(e.target.value) || 0;
+        refreshInvoiceTotalsUi();
+      });
+    });
+    document.querySelectorAll('.btn-inv-del-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-idx'));
+        if (state.invoiceData.items.length > 1) {
+          state.invoiceData.items.splice(idx, 1);
+          renderWorkspace();
+        }
+      });
+    });
+    document.getElementById('btn-run-invoice')?.addEventListener('click', () => {
+      saveInvoiceProfile();
+      runTask('Generating Invoice PDF locally...', (onProg) =>
+        window.DocConverters.generateInvoicePdf(state.invoiceData, onProg)
+      );
+    });
   }
 
   /* ========================================================================
@@ -4756,10 +5101,17 @@
     const brand = escapeHtml(CONFIG.brandName || 'FileCrate');
 
     if (type === 'privacy') {
+      const hasAnalytics =
+        CONFIG.analytics?.provider === 'cloudflare' || CONFIG.analytics?.provider === 'goatcounter';
       title.textContent = 'Privacy Policy';
       body.innerHTML = `
-        <p><strong>Zero File Uploads:</strong> ${brand} processes all PDF and image files exclusively inside your web browser using client-side JavaScript. Your files are never transmitted to, stored on, or inspected by our servers.</p>
-        <p><strong>Local Storage:</strong> We only save your light/dark theme preference in browser <code>localStorage</code>.</p>
+        <p><strong>Zero File Uploads:</strong> ${brand} processes all PDF, image, and invoice files exclusively inside your web browser using client-side JavaScript. Your files are never transmitted to, stored on, or inspected by our servers.</p>
+        <p><strong>Local Storage:</strong> We only store your theme preference, local usage counter, and optional saved invoice business profile in your browser's <code>localStorage</code>.</p>
+        ${
+          hasAnalytics
+            ? '<p><strong>Cookie-Free Analytics:</strong> We use privacy-friendly, cookie-free aggregate pageview analytics (without tracking cookies or personal file data) to understand which tools are most helpful.</p>'
+            : ''
+        }
         <p><strong>Third-Party Links:</strong> Optional donation or partner links lead to external websites with their own privacy policies.</p>
       `;
     } else {
@@ -4805,10 +5157,31 @@
     if (empty) empty.classList.toggle('hidden', visibleCount > 0);
   }
 
+  function initAnalytics() {
+    const cfg = CONFIG.analytics;
+    if (!cfg || !window.location.protocol.startsWith('http')) return;
+    if (cfg.provider === 'cloudflare' && cfg.cloudflareToken && !document.getElementById('fc-cf-analytics')) {
+      const s = document.createElement('script');
+      s.id = 'fc-cf-analytics';
+      s.defer = true;
+      s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      s.setAttribute('data-cf-beacon', JSON.stringify({ token: cfg.cloudflareToken }));
+      document.head.appendChild(s);
+    } else if (cfg.provider === 'goatcounter' && cfg.goatcounterCode && !document.getElementById('fc-gc-analytics')) {
+      const s = document.createElement('script');
+      s.id = 'fc-gc-analytics';
+      s.async = true;
+      s.src = 'https://gc.zgo.at/count.js';
+      s.setAttribute('data-goatcounter', `https://${cfg.goatcounterCode}.goatcounter.com/count`);
+      document.head.appendChild(s);
+    }
+  }
+
   function init() {
     applyTheme(state.theme);
     applyConfigBranding();
     renderPrivacyCounter();
+    initAnalytics();
 
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('sw.js').catch(() => {});

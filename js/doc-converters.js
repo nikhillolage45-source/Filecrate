@@ -979,6 +979,260 @@
     };
   }
 
+  /**
+   * 10. OFFLINE FREELANCE / GST INVOICE & RECEIPT -> PDF
+   */
+  async function generateInvoicePdf(data = {}, onProgress) {
+    const { PDFDocument, StandardFonts, rgb } = global.PDFLib;
+    const pdfDoc = await PDFDocument.create();
+    const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+    const pageW = 595.28;
+    const pageH = 841.89;
+    const margin = 44;
+    const contentW = pageW - margin * 2;
+    const accent = rgb(0.145, 0.388, 0.922);
+    const dark = rgb(0.06, 0.09, 0.16);
+    const muted = rgb(0.39, 0.45, 0.55);
+    const borderCol = rgb(0.86, 0.89, 0.93);
+    const softBg = rgb(0.95, 0.97, 0.99);
+
+    const currencyMap = { INR: 'Rs. ', USD: '$', EUR: '€', GBP: '£' };
+    const curPrefix = currencyMap[data.currency] || 'Rs. ';
+    const fmtMoney = (n) => {
+      const val = Number(n) || 0;
+      return safeWinAnsi(
+        `${curPrefix}${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      );
+    };
+
+    if (onProgress) onProgress(1, 3);
+
+    const wrapText = (txt, font, size, maxW) => {
+      const rawLines = safeWinAnsi(txt || '').split(/\r?\n/);
+      const out = [];
+      for (const rl of rawLines) {
+        const words = rl.trim().split(/\s+/).filter(Boolean);
+        if (!words.length) {
+          out.push('');
+          continue;
+        }
+        let line = '';
+        for (const w of words) {
+          const cand = line ? `${line} ${w}` : w;
+          if (font.widthOfTextAtSize(cand, size) <= maxW) {
+            line = cand;
+          } else {
+            if (line) out.push(line);
+            line = w;
+          }
+        }
+        if (line) out.push(line);
+      }
+      return out;
+    };
+
+    let embeddedLogo = null;
+    if (data.logoDataUrl && data.logoDataUrl.startsWith('data:image/')) {
+      try {
+        const base64 = data.logoDataUrl.split(',')[1];
+        const binStr = atob(base64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+        embeddedLogo = data.logoDataUrl.includes('image/png')
+          ? await pdfDoc.embedPng(bytes)
+          : await pdfDoc.embedJpg(bytes);
+      } catch {
+        embeddedLogo = null;
+      }
+    }
+
+    let page = pdfDoc.addPage([pageW, pageH]);
+    // Top accent strip
+    page.drawRectangle({ x: 0, y: pageH - 8, width: pageW, height: 8, color: accent });
+
+    let topY = pageH - 42;
+    let logoBottomY = topY;
+    if (embeddedLogo) {
+      const maxLW = 115;
+      const maxLH = 46;
+      const scale = Math.min(maxLW / embeddedLogo.width, maxLH / embeddedLogo.height, 1);
+      const lw = embeddedLogo.width * scale;
+      const lh = embeddedLogo.height * scale;
+      page.drawImage(embeddedLogo, { x: margin, y: topY - lh + 10, width: lw, height: lh });
+      logoBottomY = topY - lh;
+    }
+
+    const docType = safeWinAnsi((data.docType || 'INVOICE').toUpperCase());
+    const invNum = safeWinAnsi(data.invoiceNumber || 'INV-001');
+    const issueDate = safeWinAnsi(data.issueDate || '');
+    const dueDate = safeWinAnsi(data.dueDate || '');
+
+    const titleW = fontBold.widthOfTextAtSize(docType, 22);
+    page.drawText(docType, { x: pageW - margin - titleW, y: topY - 4, size: 22, font: fontBold, color: accent });
+
+    const metaRows = [
+      `Number: ${invNum}`,
+      issueDate ? `Date: ${issueDate}` : '',
+      dueDate ? `Due: ${dueDate}` : ''
+    ].filter(Boolean);
+    let metaY = topY - 24;
+    for (const mr of metaRows) {
+      const mw = fontReg.widthOfTextAtSize(mr, 9.5);
+      page.drawText(mr, { x: pageW - margin - mw, y: metaY, size: 9.5, font: fontReg, color: muted });
+      metaY -= 14;
+    }
+
+    let y = Math.min(logoBottomY, metaY) - 18;
+    page.drawLine({ start: { x: margin, y }, end: { x: pageW - margin, y }, thickness: 1, color: borderCol });
+    y -= 20;
+
+    // Two-column From & Bill To
+    const colW = (contentW - 24) / 2;
+    const drawParty = (label, name, details, gstin, xStart, startY) => {
+      let cy = startY;
+      page.drawText(label, { x: xStart, y: cy, size: 8.5, font: fontBold, color: accent });
+      cy -= 15;
+      for (const line of wrapText(name || '—', fontBold, 11, colW)) {
+        page.drawText(line, { x: xStart, y: cy, size: 11, font: fontBold, color: dark });
+        cy -= 14;
+      }
+      for (const line of wrapText(details || '', fontReg, 9.5, colW)) {
+        if (!line) { cy -= 5; continue; }
+        page.drawText(line, { x: xStart, y: cy, size: 9.5, font: fontReg, color: muted });
+        cy -= 13;
+      }
+      if (gstin && gstin.trim()) {
+        const gTxt = safeWinAnsi(`GSTIN / Tax ID: ${gstin.trim()}`);
+        page.drawText(gTxt, { x: xStart, y: cy, size: 9, font: fontBold, color: dark });
+        cy -= 13;
+      }
+      return cy;
+    };
+
+    const yLeftEnd = drawParty('FROM', data.fromName, data.fromDetails, data.fromGstin, margin, y);
+    const yRightEnd = drawParty('BILL TO', data.toName, data.toDetails, data.toGstin, margin + colW + 24, y);
+    y = Math.min(yLeftEnd, yRightEnd) - 16;
+
+    const drawTableHeader = (currPage, currY) => {
+      currPage.drawRectangle({ x: margin, y: currY - 22, width: contentW, height: 22, color: softBg });
+      currPage.drawLine({ start: { x: margin, y: currY - 22 }, end: { x: pageW - margin, y: currY - 22 }, thickness: 1, color: borderCol });
+      currPage.drawText('DESCRIPTION', { x: margin + 8, y: currY - 15, size: 8.5, font: fontBold, color: dark });
+      currPage.drawText('QTY', { x: margin + 305, y: currY - 15, size: 8.5, font: fontBold, color: dark });
+      const rateH = fontBold.widthOfTextAtSize('RATE', 8.5);
+      currPage.drawText('RATE', { x: margin + 412 - rateH, y: currY - 15, size: 8.5, font: fontBold, color: dark });
+      const amtH = fontBold.widthOfTextAtSize('AMOUNT', 8.5);
+      currPage.drawText('AMOUNT', { x: pageW - margin - 8 - amtH, y: currY - 15, size: 8.5, font: fontBold, color: dark });
+      return currY - 24;
+    };
+
+    y = drawTableHeader(page, y);
+
+    const items = Array.isArray(data.items) && data.items.length > 0 ? data.items : [{ description: 'Service / Item', qty: 1, rate: 0 }];
+    let subtotal = 0;
+
+    if (onProgress) onProgress(2, 3);
+
+    for (const item of items) {
+      const qty = Math.max(0, Number(item.qty) || 0);
+      const rate = Math.max(0, Number(item.rate) || 0);
+      const amount = qty * rate;
+      subtotal += amount;
+
+      const descLines = wrapText(item.description || 'Item', fontReg, 9.5, 285);
+      const rowH = Math.max(24, descLines.length * 13 + 10);
+
+      if (y - rowH < 150) {
+        page = pdfDoc.addPage([pageW, pageH]);
+        y = drawTableHeader(page, pageH - 44);
+      }
+
+      let ly = y - 14;
+      for (const dl of descLines) {
+        page.drawText(dl, { x: margin + 8, y: ly, size: 9.5, font: fontReg, color: dark });
+        ly -= 13;
+      }
+
+      const qtyTxt = safeWinAnsi(String(qty));
+      page.drawText(qtyTxt, { x: margin + 305, y: y - 14, size: 9.5, font: fontReg, color: dark });
+
+      const rateTxt = fmtMoney(rate);
+      const rw = fontReg.widthOfTextAtSize(rateTxt, 9.5);
+      page.drawText(rateTxt, { x: margin + 412 - rw, y: y - 14, size: 9.5, font: fontReg, color: dark });
+
+      const amtTxt = fmtMoney(amount);
+      const aw = fontBold.widthOfTextAtSize(amtTxt, 9.5);
+      page.drawText(amtTxt, { x: pageW - margin - 8 - aw, y: y - 14, size: 9.5, font: fontBold, color: dark });
+
+      y -= rowH;
+      page.drawLine({ start: { x: margin, y }, end: { x: pageW - margin, y }, thickness: 0.6, color: borderCol });
+    }
+
+    // Totals calculation
+    const discPct = Math.max(0, Math.min(100, Number(data.discountPct) || 0));
+    const discAmt = subtotal * (discPct / 100);
+    const taxable = Math.max(0, subtotal - discAmt);
+    const taxPct = Math.max(0, Math.min(100, Number(data.taxPct) || 0));
+    const taxAmt = taxable * (taxPct / 100);
+    const grandTotal = taxable + taxAmt;
+
+    if (y < 185) {
+      page = pdfDoc.addPage([pageW, pageH]);
+      y = pageH - 54;
+    }
+
+    y -= 16;
+    const sumX = pageW - margin - 220;
+    const drawSumRow = (lbl, valStr, isBold = false) => {
+      const f = isBold ? fontBold : fontReg;
+      page.drawText(safeWinAnsi(lbl), { x: sumX, y, size: 9.5, font: f, color: muted });
+      const vw = f.widthOfTextAtSize(valStr, 9.5);
+      page.drawText(valStr, { x: pageW - margin - 8 - vw, y, size: 9.5, font: f, color: dark });
+      y -= 16;
+    };
+
+    drawSumRow('Subtotal', fmtMoney(subtotal));
+    if (discPct > 0) drawSumRow(`Discount (${discPct}%)`, `-${fmtMoney(discAmt)}`);
+    if (taxPct > 0) {
+      if (data.splitGst) {
+        const halfPct = (taxPct / 2).toFixed(taxPct % 2 === 0 ? 0 : 2);
+        drawSumRow(`CGST (${halfPct}%)`, fmtMoney(taxAmt / 2));
+        drawSumRow(`SGST (${halfPct}%)`, fmtMoney(taxAmt / 2));
+      } else {
+        drawSumRow(`Tax / GST (${taxPct}%)`, fmtMoney(taxAmt));
+      }
+    }
+
+    y -= 14;
+    page.drawRectangle({ x: sumX - 8, y: y - 10, width: 228, height: 28, color: accent });
+    page.drawText('TOTAL', { x: sumX + 2, y: y - 1, size: 11, font: fontBold, color: rgb(1, 1, 1) });
+    const totTxt = fmtMoney(grandTotal);
+    const tw = fontBold.widthOfTextAtSize(totTxt, 12);
+    page.drawText(totTxt, { x: pageW - margin - 8 - tw, y: y - 1, size: 12, font: fontBold, color: rgb(1, 1, 1) });
+    y -= 38;
+
+    if (data.notes && data.notes.trim()) {
+      page.drawText('PAYMENT DETAILS & NOTES', { x: margin, y, size: 8.5, font: fontBold, color: accent });
+      y -= 15;
+      for (const nl of wrapText(data.notes, fontReg, 9, contentW)) {
+        if (y < 40) break;
+        if (!nl) { y -= 5; continue; }
+        page.drawText(nl, { x: margin, y, size: 9, font: fontReg, color: muted });
+        y -= 14;
+      }
+    }
+
+    if (onProgress) onProgress(3, 3);
+    const outBytes = await pdfDoc.save();
+    const safeNum = (data.invoiceNumber || 'invoice').replace(/[^a-z0-9-_]/gi, '-').toLowerCase();
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${safeNum}.pdf`,
+      size: outBytes.byteLength
+    };
+  }
+
   global.DocConverters = {
     pdfToDocx,
     docxToPdf,
@@ -988,6 +1242,7 @@
     excelToPdf,
     htmlToPdf,
     pdfToPptx,
-    pdfToPdfA
+    pdfToPdfA,
+    generateInvoicePdf
   };
 })(window);

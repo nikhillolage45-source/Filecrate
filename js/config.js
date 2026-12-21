@@ -67,7 +67,20 @@ window.APP_CONFIG = {
         text: 'Applying for jobs or exams? Check ATS-friendly resume builders.',
         cta: 'Explore Templates →',
         url: 'https://example.com/?ref=filecrate-exam'
+      },
+      'invoice-generator': {
+        tag: 'Accounting & Payments',
+        text: 'Automate recurring billing and client payments.',
+        cta: 'Explore Business Tools →',
+        url: 'https://example.com/?ref=filecrate-invoice'
       }
     }
+  },
+
+  // Cookie-free aggregate analytics (set provider to 'cloudflare' or 'goatcounter' with your free token/code)
+  analytics: {
+    provider: 'none', // 'cloudflare' | 'goatcounter' | 'none'
+    cloudflareToken: '',
+    goatcounterCode: ''
   }
 };

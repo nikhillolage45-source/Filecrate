@@ -1,4 +1,4 @@
-# FileCrate — Privacy-First File & PDF Toolkit (30+ Browser Tools)
+# FileCrate — Privacy-First File & PDF Toolkit (31 Browser Tools)
 
 **Live App:** [https://nikhillolage45-source.github.io/Filecrate/](https://nikhillolage45-source.github.io/Filecrate/)
 
@@ -6,7 +6,7 @@
 
 ---
 
-## Live Tools Directory (30 Tools)
+## Live Tools Directory (31 Tools)
 
 ### Convert to PDF
 - [JPG / Images to PDF](https://nikhillolage45-source.github.io/Filecrate/images-to-pdf.html) — Drag & drop JPG, PNG, or WebP images and reorder pages into a clean PDF.
@@ -47,6 +47,7 @@
 - [CSV ↔ JSON & Markdown → PDF](https://nikhillolage45-source.github.io/Filecrate/csv-json-markdown-converter.html) — Convert structured CSV/JSON payloads or export Markdown notes as PDF.
 - [SHA-256 File Checker](https://nikhillolage45-source.github.io/Filecrate/sha256-file-checker.html) — Compute SHA-256 / SHA-384 / SHA-512 / SHA-1 checksums locally via Web Crypto API.
 - [Text Diff, Word Counter & Base64](https://nikhillolage45-source.github.io/Filecrate/text-diff-counter-base64.html) — Compare two texts line-by-line, count words, convert cases, or encode UTF-8 Base64.
+- [Invoice & GST Receipt PDF Generator](https://nikhillolage45-source.github.io/Filecrate/invoice-generator.html) — Create freelance, GST (CGST/SGST), or receipt PDFs offline with locally saved business details.
 
 ---
 
