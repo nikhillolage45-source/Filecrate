@@ -1,4 +1,4 @@
-const CACHE_NAME = 'filecrate-v8-network-first';
+const CACHE_NAME = 'filecrate-v9-network-first';
 const CORE_ASSETS = [
   './',
   './index.html',

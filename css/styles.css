@@ -578,6 +578,7 @@ button {
   gap: 12px;
 }
 
+.workspace-title-group h1,
 .workspace-title-group h2 {
   margin: 0;
   font-size: 1.2rem;
@@ -1492,7 +1493,7 @@ button {
    Tool Guide / SEO Overview Section (Dedicated Tool Pages)
    ========================================================================== */
 .seo-guide-section {
-  padding: 12px 0 34px;
+  padding: 0 0 34px;
 }
 
 .seo-guide-card {

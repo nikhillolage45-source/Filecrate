@@ -720,12 +720,16 @@
       ? `<div class="status-box">${escapeHtml(state.progressText || 'Processing locally...')}</div>`
       : '';
 
+    const isDedicatedPageHeading = window.INITIAL_TOOL && state.activeTool === window.INITIAL_TOOL;
+    const headingTag = isDedicatedPageHeading ? 'h1' : 'h2';
+    const headingText = isDedicatedPageHeading ? `${meta.title} — No Upload` : meta.title;
+
     host.innerHTML = `
       <div class="workspace-card">
         <div class="workspace-header">
           <div class="workspace-title-group">
             <div>
-              <h2>${escapeHtml(meta.title)}</h2>
+              <${headingTag}>${escapeHtml(headingText)}</${headingTag}>
               <p>${escapeHtml(meta.subtitle)}</p>
             </div>
           </div>
