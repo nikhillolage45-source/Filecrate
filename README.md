@@ -1,4 +1,4 @@
-# FileCrate — Privacy-First File & PDF Toolkit (31 Browser Tools)
+# FileCrate — Privacy-First File & PDF Toolkit (32 Browser Tools + Windows AutoCAD Print Collector)
 
 **Live App:** [https://nikhillolage45-source.github.io/Filecrate/](https://nikhillolage45-source.github.io/Filecrate/)
 
@@ -6,7 +6,7 @@
 
 ---
 
-## Live Tools Directory (31 Tools)
+## Live Tools Directory (32 Tools)
 
 ### Convert to PDF
 - [JPG / Images to PDF](https://nikhillolage45-source.github.io/Filecrate/images-to-pdf.html) — Drag & drop JPG, PNG, or WebP images and reorder pages into a clean PDF.
@@ -32,6 +32,7 @@
 - [Add Page Numbers to PDF](https://nikhillolage45-source.github.io/Filecrate/page-numbers-pdf.html) — Stamp customizable page numbers across your document.
 - [Strip PDF Metadata](https://nikhillolage45-source.github.io/Filecrate/strip-pdf-metadata.html) — Inspect and wipe hidden Author, Software, and timestamp properties.
 - [Redact PDF (Permanent Blackout)](https://nikhillolage45-source.github.io/Filecrate/redact-pdf.html) — Draw blackout boxes and rasterize redacted pages so sensitive text cannot be copied.
+- [AutoCAD & Print Queue PDF Collector (+ Windows App)](https://nikhillolage45-source.github.io/Filecrate/autocad-print-collector.html) — Collect plotted AutoCAD sheets or print directly to the `FileCrate PDF` Windows virtual printer, reorder pages, and merge into one PDF.
 
 ### Image & Photo Tools
 - [Clear Blurry Text & Document Enhancer](https://nikhillolage45-source.github.io/Filecrate/clear-text-image.html) — Sharpen soft text photos, remove grey shadows, and clean document scans locally.

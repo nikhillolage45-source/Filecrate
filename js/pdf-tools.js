@@ -1082,6 +1082,46 @@ ${blocks.join('\n')}
     };
   }
 
+  /**
+   * 15. PRINT COLLECTOR — MERGE SELECTED / REORDERED PAGES ACROSS MULTIPLE PRINT JOBS
+   */
+  async function collectAndMergePages(docsMap = {}, pageItems = [], outName = 'autocad-combined-set', onProgress) {
+    const { PDFDocument, degrees } = global.PDFLib;
+    const active = pageItems.filter((p) => !p.deleted && p.selected);
+    if (active.length === 0) {
+      throw new Error('Select at least one page in the Print Collector to merge.');
+    }
+
+    const loadedDocs = {};
+    const outDoc = await PDFDocument.create();
+
+    for (let i = 0; i < active.length; i++) {
+      const item = active[i];
+      if (!loadedDocs[item.docId]) {
+        const buf = docsMap[item.docId];
+        if (!buf) throw new Error(`Missing source PDF bytes for job: ${item.docName || item.docId}`);
+        loadedDocs[item.docId] = await PDFDocument.load(buf);
+      }
+      const srcDoc = loadedDocs[item.docId];
+      const [copied] = await outDoc.copyPages(srcDoc, [item.pageNumber - 1]);
+      if (item.rotation) {
+        const current = copied.getRotation().angle || 0;
+        copied.setRotation(degrees((current + item.rotation) % 360));
+      }
+      outDoc.addPage(copied);
+      if (onProgress) onProgress(i + 1, active.length);
+    }
+
+    const outBytes = await outDoc.save();
+    const cleanBase = stripPdfExt((outName || 'autocad-combined-set').trim()) || 'autocad-combined-set';
+    return {
+      blob: new Blob([outBytes], { type: 'application/pdf' }),
+      filename: `${cleanBase}.pdf`,
+      size: outBytes.byteLength,
+      pageCount: active.length
+    };
+  }
+
   global.PdfTools = {
     formatBytes,
     parsePageRanges,
@@ -1102,6 +1142,7 @@ ${blocks.join('\n')}
     pdfToCsv,
     pdfToTextOrHtml,
     docxOrTextToPdf,
-    redactPdf
+    redactPdf,
+    collectAndMergePages
   };
 })(window);

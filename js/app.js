@@ -228,6 +228,13 @@
       subtitle: 'Create clean freelance, GST (CGST/SGST), or receipt PDFs offline with saved business info.',
       accept: 'image/png,image/jpeg,.png,.jpg,.jpeg',
       multiple: false
+    },
+    'print-collector': {
+      id: 'print-collector',
+      title: 'AutoCAD & Print Queue PDF Collector',
+      subtitle: 'Collect sheets printed from AutoCAD / FileCrate Desktop Printer, select & reorder pages, and merge into one PDF.',
+      accept: 'application/pdf,.pdf',
+      multiple: true
     }
   };
 
@@ -426,7 +433,18 @@
         notes: saved.notes || 'Payment via UPI / Bank Transfer within 14 days.\nThank you for your business!',
         rememberProfile: true
       };
-    })()
+    })(),
+    collectorData: {
+      docsMap: {},
+      seenJobIds: {},
+      pages: [],
+      outName: 'autocad-combined-set',
+      watchingFolder: false,
+      dirHandle: null,
+      folderName: '',
+      desktopConnected: false,
+      pollTimer: null
+    }
   };
 
   function escapeHtml(str) {
@@ -753,6 +771,7 @@
     if (state.activeTool === 'exam-photo') bodyHtml = renderExamPhotoBody();
     if (state.activeTool === 'redact') bodyHtml = renderRedactBody();
     if (state.activeTool === 'invoice-generator') bodyHtml = renderInvoiceBody();
+    if (state.activeTool === 'print-collector') bodyHtml = renderPrintCollectorBody();
 
     const statusHtml = state.error
       ? `<div class="status-box error">${escapeHtml(state.error)}</div>`
@@ -3200,6 +3219,112 @@
   }
 
   /* ========================================================================
+     32. AUTOCAD & PRINT QUEUE PDF COLLECTOR UI
+     ======================================================================== */
+  function renderPrintCollectorBody() {
+    const cd = state.collectorData;
+    const isDesktopApp = new URLSearchParams(window.location.search).get('desktop') === '1' || cd.desktopConnected;
+    const selectedCount = cd.pages.filter((p) => p.selected && !p.deleted).length;
+    const docCount = Object.keys(cd.docsMap).length;
+
+    const statusText = isDesktopApp
+      ? 'Connected to FileCrate Windows Printer ("FileCrate PDF" in AutoCAD Ctrl+P)'
+      : cd.watchingFolder
+      ? `Auto-watching folder: "${cd.folderName}" for new PDFs`
+      : 'Drop plotted PDFs below, watch an AutoCAD plot folder, or run FileCrate Desktop App';
+
+    const thumbsHtml = cd.pages
+      .map(
+        (p, idx) => `
+        <div class="thumb-card collector-thumb ${p.selected && !p.deleted ? 'selected' : ''} ${p.deleted ? 'deleted' : ''}" draggable="true" data-col-idx="${idx}">
+          <div class="thumb-img-wrap" style="cursor:pointer;" title="Drag to reorder • Click to include/skip page">
+            <img src="${p.dataUrl}" alt="${escapeHtml(p.docName)} p${p.pageNumber}" draggable="false" style="transform: rotate(${p.rotation}deg);" />
+          </div>
+          <div class="thumb-footer" style="gap:4px;">
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:74px;" title="${escapeHtml(p.docName)} (Pg ${p.pageNumber})">${escapeHtml(p.docName)} #${p.pageNumber}</span>
+            <div class="thumb-btns">
+              <button type="button" class="mini-btn btn-col-rot" data-col-idx="${idx}" title="Rotate 90°">↻</button>
+              <button type="button" class="mini-btn danger btn-col-del" data-col-idx="${idx}" title="Remove page">✕</button>
+            </div>
+          </div>
+        </div>`
+      )
+      .join('');
+
+    return `
+      <div class="collector-mode-bar">
+        <div class="collector-status-pill">
+          <span class="collector-dot ${isDesktopApp || cd.watchingFolder ? 'live' : ''}"></span>
+          <span>${escapeHtml(statusText)}</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          ${
+            typeof window.showDirectoryPicker === 'function'
+              ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-col-watch-folder">
+                  ${cd.watchingFolder ? '⏹ Stop Watching Folder' : '📂 Watch AutoCAD Plot Folder'}
+                </button>`
+              : ''
+          }
+          ${
+            isDesktopApp
+              ? `<button type="button" class="mini-btn" id="btn-col-clear-spool">Clear Spool Queue</button>`
+              : ''
+          }
+        </div>
+      </div>
+
+      ${renderDropzoneHtml({
+        id: 'dz-collector',
+        title: docCount > 0 ? `${docCount} sheet${docCount === 1 ? '' : 's'} collected (${cd.pages.length} pages)` : 'Drop plotted AutoCAD PDFs or wait for incoming print jobs',
+        subtitle: 'Drag thumbnails to reorder sheets, click any page to include/skip, rotate, and merge all into one PDF.',
+        accept: TOOLS_META['print-collector'].accept,
+        multiple: true,
+        compact: cd.pages.length > 0,
+        buttonText: '+ Add PDF Sheets'
+      })}
+
+      ${
+        cd.pages.length > 0
+          ? `
+        <div class="thumb-toolbar" style="margin-top:14px;">
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <strong>${selectedCount} of ${cd.pages.length} pages selected</strong>
+            <button type="button" class="mini-btn" id="btn-col-select-all">Select All</button>
+            <button type="button" class="mini-btn" id="btn-col-select-none">Deselect All</button>
+            <button type="button" class="mini-btn danger" id="btn-col-clear-all">Clear Queue</button>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label for="col-out-name" class="file-sub" style="margin:0;">Output:</label>
+            <input type="text" id="col-out-name" class="input" style="width:190px; padding:6px 10px;" value="${escapeHtml(cd.outName)}" />
+          </div>
+        </div>
+        <div class="thumb-grid" id="collector-thumb-grid">${thumbsHtml}</div>
+        <div class="action-bar" style="margin-top:16px;">
+          <button type="button" class="btn btn-primary btn-lg" id="btn-run-collector" ${selectedCount === 0 || state.busy ? 'disabled' : ''}>
+            Merge ${selectedCount} Selected Page${selectedCount === 1 ? '' : 's'} to PDF
+          </button>
+        </div>`
+          : ''
+      }
+
+      ${
+        !isDesktopApp
+          ? `
+        <div class="desktop-promo-box">
+          <div>
+            <h4>Want "FileCrate PDF" inside AutoCAD's Ctrl+P Printer Dropdown?</h4>
+            <p>Download the tiny offline <strong>FileCrate Desktop App</strong> for Windows (~50 KB). It installs a virtual <strong>FileCrate PDF</strong> Windows printer so every AutoCAD sheet you print opens straight inside this collector queue — just like pdfFactory Pro.</p>
+          </div>
+          <a href="downloads/FileCrate-Desktop-Windows.zip" download="FileCrate-Desktop-Windows.zip" class="btn btn-primary">
+            ⬇ Download for Windows (.zip)
+          </a>
+        </div>`
+          : ''
+      }
+    `;
+  }
+
+  /* ========================================================================
      EVENT WIRING FOR ACTIVE TOOL WORKSPACE
      ======================================================================== */
   async function runTask(progressInit, workerFn) {
@@ -5087,6 +5212,237 @@
       saveInvoiceProfile();
       runTask('Generating Invoice PDF locally...', (onProg) =>
         window.DocConverters.generateInvoicePdf(state.invoiceData, onProg)
+      );
+    });
+
+    // 32. AUTOCAD & PRINT QUEUE PDF COLLECTOR EVENTS
+    const appendPdfToCollector = async (jobId, fileObj) => {
+      const cd = state.collectorData;
+      if (cd.seenJobIds[jobId]) return false;
+      cd.seenJobIds[jobId] = true;
+      try {
+        const res = await window.PdfTools.renderPdfThumbnails(fileObj);
+        cd.docsMap[jobId] = res.bytes;
+        res.pages.forEach((p) => {
+          cd.pages.push({
+            docId: jobId,
+            docName: fileObj.name.replace(/\.pdf$/i, ''),
+            pageNumber: p.pageNumber,
+            dataUrl: p.dataUrl,
+            rotation: 0,
+            selected: true,
+            deleted: false
+          });
+        });
+        return true;
+      } catch (err) {
+        delete cd.seenJobIds[jobId];
+        throw err;
+      }
+    };
+
+    const pollDesktopBridge = async () => {
+      const cd = state.collectorData;
+      const isDesktopParam = new URLSearchParams(window.location.search).get('desktop') === '1';
+      if (!isDesktopParam && !cd.desktopConnected) return;
+      try {
+        const resp = await fetch('/api/jobs', { cache: 'no-store' });
+        if (!resp.ok) return;
+        const jobs = await resp.json();
+        cd.desktopConnected = true;
+        let added = false;
+        for (const j of jobs) {
+          if (!cd.seenJobIds[j.id]) {
+            const pdfResp = await fetch(`/api/jobs/${encodeURIComponent(j.id)}`, { cache: 'no-store' });
+            if (pdfResp.ok) {
+              const blob = await pdfResp.blob();
+              const fileObj = new File([blob], j.name || `${j.id}.pdf`, { type: 'application/pdf' });
+              if (await appendPdfToCollector(j.id, fileObj)) added = true;
+            }
+          }
+        }
+        if (added && state.activeTool === 'print-collector') renderWorkspace();
+      } catch {
+        // Not running inside FileCrateDesktop bridge
+      }
+    };
+
+    const pollWatchedFolder = async () => {
+      const cd = state.collectorData;
+      if (!cd.watchingFolder || !cd.dirHandle) return;
+      try {
+        let added = false;
+        for await (const entry of cd.dirHandle.values()) {
+          if (entry.kind === 'file' && entry.name.toLowerCase().endsWith('.pdf')) {
+            const f = await entry.getFile();
+            if (f.size < 100) continue;
+            const jobId = `dir:${entry.name}:${f.lastModified}:${f.size}`;
+            if (!cd.seenJobIds[jobId]) {
+              if (await appendPdfToCollector(jobId, f)) added = true;
+            }
+          }
+        }
+        if (added && state.activeTool === 'print-collector') renderWorkspace();
+      } catch {
+        cd.watchingFolder = false;
+        if (state.activeTool === 'print-collector') renderWorkspace();
+      }
+    };
+
+    if (state.activeTool === 'print-collector') {
+      if (!state.collectorData.pollTimer) {
+        pollDesktopBridge();
+        state.collectorData.pollTimer = setInterval(() => {
+          if (state.activeTool !== 'print-collector') return;
+          pollDesktopBridge();
+          pollWatchedFolder();
+        }, 1500);
+      }
+    }
+
+    bindDropzone('dz-collector', async (files) => {
+      const pdfs = files.filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+      if (!pdfs.length) {
+        state.error = 'Please choose valid PDF files.';
+        renderWorkspace();
+        return;
+      }
+      clearResult();
+      state.busy = true;
+      state.progressText = 'Rendering sheet thumbnails locally...';
+      renderWorkspace();
+      try {
+        for (const f of pdfs) {
+          const jid = `local:${f.name}:${f.lastModified}:${f.size}:${Math.random().toString(36).slice(2, 6)}`;
+          await appendPdfToCollector(jid, f);
+        }
+        state.busy = false;
+        state.progressText = '';
+      } catch (err) {
+        state.busy = false;
+        state.progressText = '';
+        state.error = err?.message || 'Could not read one of the PDFs.';
+      }
+      renderWorkspace();
+    });
+
+    document.getElementById('btn-col-watch-folder')?.addEventListener('click', async () => {
+      const cd = state.collectorData;
+      if (cd.watchingFolder) {
+        cd.watchingFolder = false;
+        cd.dirHandle = null;
+        cd.folderName = '';
+        renderWorkspace();
+        return;
+      }
+      try {
+        const dir = await window.showDirectoryPicker({ mode: 'read' });
+        cd.dirHandle = dir;
+        cd.folderName = dir.name;
+        cd.watchingFolder = true;
+        renderWorkspace();
+        await pollWatchedFolder();
+      } catch {
+        // User cancelled folder picker
+      }
+    });
+
+    document.getElementById('btn-col-clear-spool')?.addEventListener('click', async () => {
+      try {
+        await fetch('/api/clear', { method: 'POST' });
+      } catch {
+        // Ignore
+      }
+      state.collectorData.docsMap = {};
+      state.collectorData.seenJobIds = {};
+      state.collectorData.pages = [];
+      clearResult();
+      renderWorkspace();
+    });
+
+    document.getElementById('btn-col-select-all')?.addEventListener('click', () => {
+      state.collectorData.pages.forEach((p) => { if (!p.deleted) p.selected = true; });
+      renderWorkspace();
+    });
+    document.getElementById('btn-col-select-none')?.addEventListener('click', () => {
+      state.collectorData.pages.forEach((p) => { p.selected = false; });
+      renderWorkspace();
+    });
+    document.getElementById('btn-col-clear-all')?.addEventListener('click', () => {
+      state.collectorData.docsMap = {};
+      state.collectorData.seenJobIds = {};
+      state.collectorData.pages = [];
+      clearResult();
+      renderWorkspace();
+    });
+    document.getElementById('col-out-name')?.addEventListener('input', (e) => {
+      state.collectorData.outName = e.target.value;
+    });
+
+    let dragColIdx = null;
+    document.querySelectorAll('.collector-thumb[data-col-idx]').forEach((card) => {
+      const idx = Number(card.getAttribute('data-col-idx'));
+      card.querySelector('.thumb-img-wrap')?.addEventListener('click', () => {
+        const item = state.collectorData.pages[idx];
+        if (item && !item.deleted) {
+          item.selected = !item.selected;
+          renderWorkspace();
+        }
+      });
+      card.addEventListener('dragstart', (e) => {
+        dragColIdx = idx;
+        card.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(idx));
+        }
+      });
+      card.addEventListener('dragend', () => {
+        dragColIdx = null;
+        document.querySelectorAll('.collector-thumb').forEach((c) => c.classList.remove('dragging', 'drag-target'));
+      });
+      card.addEventListener('dragover', (e) => {
+        if (dragColIdx === null || dragColIdx === idx) return;
+        e.preventDefault();
+        card.classList.add('drag-target');
+      });
+      card.addEventListener('dragleave', () => card.classList.remove('drag-target'));
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        card.classList.remove('drag-target');
+        if (dragColIdx === null || dragColIdx === idx) return;
+        const arr = state.collectorData.pages;
+        const [moved] = arr.splice(dragColIdx, 1);
+        arr.splice(idx, 0, moved);
+        dragColIdx = null;
+        renderWorkspace();
+      });
+    });
+
+    document.querySelectorAll('.btn-col-rot').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.getAttribute('data-col-idx'));
+        const item = state.collectorData.pages[idx];
+        if (item) {
+          item.rotation = (item.rotation + 90) % 360;
+          renderWorkspace();
+        }
+      });
+    });
+    document.querySelectorAll('.btn-col-del').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.getAttribute('data-col-idx'));
+        state.collectorData.pages.splice(idx, 1);
+        renderWorkspace();
+      });
+    });
+
+    document.getElementById('btn-run-collector')?.addEventListener('click', () => {
+      const cd = state.collectorData;
+      runTask('Merging selected AutoCAD sheets locally...', (onProg) =>
+        window.PdfTools.collectAndMergePages(cd.docsMap, cd.pages, cd.outName, onProg)
       );
     });
   }

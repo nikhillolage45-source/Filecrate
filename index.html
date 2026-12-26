@@ -34,6 +34,7 @@
 
 
 
+
   <meta name="robots" content="index, follow" />
   <script type="application/ld+json">
   {
@@ -107,6 +108,7 @@
 
         <nav class="header-nav" aria-label="Primary">
           <a href="#tools" class="nav-link">Tools</a>
+          <a href="autocad-print-collector.html" class="nav-link">Desktop App</a>
           <a href="#privacy" class="nav-link">Privacy</a>
           <a href="#faq" class="nav-link">FAQ</a>
           <button type="button" class="icon-btn" id="btn-theme-toggle" aria-label="Toggle dark mode" title="Toggle theme">
@@ -156,13 +158,13 @@
             </div>
             <div class="tools-controls-bar">
               <div class="tool-search-wrap">
-                <input type="search" id="tool-search-input" class="input tool-search-input" placeholder="Search 31 tools (e.g. invoice, redact, exam photo)..." aria-label="Search tools" />
+                <input type="search" id="tool-search-input" class="input tool-search-input" placeholder="Search 32 tools (e.g. autocad, invoice, redact)..." aria-label="Search tools" />
               </div>
               <div class="category-tabs" role="tablist" aria-label="Filter tools by category">
-                <button type="button" class="category-tab active" data-category="all" role="tab" aria-selected="true">All Tools (31)</button>
+                <button type="button" class="category-tab active" data-category="all" role="tab" aria-selected="true">All Tools (32)</button>
                 <button type="button" class="category-tab" data-category="to-pdf" role="tab" aria-selected="false">To PDF (5)</button>
                 <button type="button" class="category-tab" data-category="from-pdf" role="tab" aria-selected="false">From PDF (6)</button>
-                <button type="button" class="category-tab" data-category="pdf-edit" role="tab" aria-selected="false">Edit PDF (8)</button>
+                <button type="button" class="category-tab" data-category="pdf-edit" role="tab" aria-selected="false">Edit PDF (9)</button>
                 <button type="button" class="category-tab" data-category="image" role="tab" aria-selected="false">Images (6)</button>
                 <button type="button" class="category-tab" data-category="utility" role="tab" aria-selected="false">Utilities (6)</button>
               </div>
@@ -319,7 +321,7 @@
             <div class="tool-subsection" data-subsection="pdf-edit">
               <div class="subsection-head">
                 <h3>Edit &amp; Organize PDF</h3>
-                <span class="subsection-count">8 tools</span>
+                <span class="subsection-count">9 tools</span>
               </div>
               <div class="tools-grid">
                 <a href="merge-pdf.html" class="tool-card" data-tool="merge" data-category="pdf-edit">
@@ -406,6 +408,17 @@
                   <div class="tool-card-body">
                     <h3>Redact PDF</h3>
                     <p>Permanently black out IDs, bank numbers, &amp; sensitive text.</p>
+                  </div>
+                  <span class="tool-arrow" aria-hidden="true">→</span>
+                </a>
+
+                <a href="autocad-print-collector.html" class="tool-card" data-tool="print-collector" data-category="pdf-edit">
+                  <div class="tool-icon icon-blue" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                  </div>
+                  <div class="tool-card-body">
+                    <h3>AutoCAD Print Collector</h3>
+                    <p>Collect plotted sheets, reorder pages &amp; merge like pdfFactory Pro.</p>
                   </div>
                   <span class="tool-arrow" aria-hidden="true">→</span>
                 </a>
@@ -563,6 +576,18 @@
             </div>
           </div>
           <p id="tools-empty-state" class="file-sub hidden" style="text-align:center; padding:24px 0;">No matching tools found. Try clearing your search.</p>
+
+          <!-- FileCrate Desktop Download Section -->
+          <div class="desktop-promo-box" id="desktop-app" style="margin-top:28px;">
+            <div>
+              <h4>Download FileCrate Desktop for Windows (AutoCAD Virtual PDF Printer)</h4>
+              <p>Install the offline <strong>FileCrate PDF</strong> virtual printer in Windows so you can select <strong>FileCrate PDF</strong> inside AutoCAD (<code>Ctrl+P</code>), Word, or Excel and automatically collect, reorder, and merge all plotted sheets into one PDF.</p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:10px;">
+              <a href="autocad-print-collector.html" class="btn btn-secondary">Open Web Collector</a>
+              <a href="downloads/FileCrate-Desktop-Windows.zip" download="FileCrate-Desktop-Windows.zip" class="btn btn-primary">⬇ Download Windows App (.zip)</a>
+            </div>
+          </div>
         </div>
       </section>
 
